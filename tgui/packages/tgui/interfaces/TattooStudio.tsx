@@ -2,6 +2,7 @@ import {
   type PointerEvent,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -19,8 +20,15 @@ import type { BooleanLike } from 'tgui-core/react';
 import { resolveAsset } from '../assets';
 import { useBackend } from '../backend';
 import { Window } from '../layouts';
-import { bresenhamLine } from './common/SpriteEditor/helpers';
 import { Dir } from './common/SpriteEditor/Types/types';
+import {
+  DETAIL,
+  fillArea,
+  flipDrawing,
+  type Point,
+  paintLine,
+  SIZE,
+} from './TattooStudio/tools';
 
 type SessionData = {
   role: 'artist' | 'client';
@@ -33,24 +41,33 @@ type SessionData = {
 
 type Stencil = { id: string; name: string };
 
-type StudioData = SessionData & {
-  mode?: undefined;
-  canSave?: BooleanLike;
-  saveByDefault?: BooleanLike;
-  direction: Dir;
-  body: string;
-  mask: string;
-  draft: string;
-  palette: string[];
-  drawRejected?: number;
-  drawRejectedRevision?: number | null;
-  occupied?: Dir[];
-  allViews?: BooleanLike;
-  tattooViews?: { direction: Dir; image: string }[] | null;
-  stencils?: Stencil[] | null;
-  stencilLimit?: number;
-  stencilError?: string | null;
-};
+type EditorMode =
+  | { mode?: undefined }
+  | {
+      mode: 'preferences';
+      editing: BooleanLike;
+      zoneId: string;
+      zones: { id: string; name: string }[];
+    };
+
+type StudioData = SessionData &
+  EditorMode & {
+    canSave?: BooleanLike;
+    saveByDefault?: BooleanLike;
+    direction: Dir;
+    body: string;
+    mask: string;
+    draft: string;
+    palette: string[];
+    drawRejected?: number;
+    drawRejectedRevision?: number | null;
+    occupied?: Dir[];
+    allViews?: BooleanLike;
+    tattooViews?: { direction: Dir; image: string }[] | null;
+    stencils?: Stencil[] | null;
+    stencilLimit?: number;
+    stencilError?: string | null;
+  };
 
 type RemovalData = SessionData & {
   mode: 'removal';
@@ -58,8 +75,6 @@ type RemovalData = SessionData & {
   selected: string | null;
 };
 
-const SIZE = 32;
-const DETAIL = SIZE * 2;
 const EMPTY = '0'.repeat(DETAIL * DETAIL);
 const PIXEL_DIGITS =
   '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
@@ -102,7 +117,12 @@ const directions: [Dir, string][] = [
   [Dir.EAST, 'Лицом вправо'],
   [Dir.WEST, 'Лицом влево'],
 ];
-type Point = [number, number];
+type Tool = 'brush' | 'eraser' | 'fill';
+const drawingTools: [Tool, string, string][] = [
+  ['brush', 'paint-brush', 'Кисть'],
+  ['eraser', 'eraser', 'Ластик'],
+  ['fill', 'fill-drip', 'Заливка'],
+];
 type Surface = {
   body: HTMLImageElement;
   alpha: Uint8ClampedArray;
@@ -219,29 +239,31 @@ function renderTattoo(
 }
 
 export function TattooStudio() {
-  const { data } = useBackend<StudioData | RemovalData>();
+  const { config, data } = useBackend<StudioData | RemovalData>();
   if (data.mode === 'removal') {
     return <RemovalStudio />;
   }
+  const preferences = data.mode === 'preferences';
   return (
     <Window
       width={610}
       height={
         (data.palette.length > 8 ? 590 : 540) +
+        (data.role === 'artist' && data.phase === 'draft' ? 28 : 0) +
+        (preferences ? 50 : 0) +
         (data.role === 'artist' && data.phase === 'draft' && data.stencils
           ? 90
           : 0)
       }
-      title="Тату-машинка"
+      title={preferences ? 'Татуировки персонажа' : 'Тату-машинка'}
     >
       <Window.Content scrollable>
         <Studio
           key={JSON.stringify([
-            data.targetName,
-            data.zone,
+            config?.window?.key ?? data.targetName,
+            preferences ? data.zoneId : data.zone,
             data.direction,
             data.role,
-            data.phase,
           ])}
         />
       </Window.Content>
@@ -349,6 +371,8 @@ function RemovalStudio() {
 
 function Studio() {
   const { act, data } = useBackend<StudioData>();
+  const preferences = data.mode === 'preferences';
+  const editing = preferences && !!data.editing;
   const artist = data.role === 'artist';
   const canSave = !artist && !data.practice && !!data.canSave;
   const [saveChoice, setSaveChoice] = useState<{
@@ -362,8 +386,18 @@ function Studio() {
       : !!data.saveByDefault);
   const choosing = artist && data.phase === 'draft';
   const occupied = data.occupied || [];
-  const editable = choosing && !occupied.includes(data.direction);
-  const remote = data.draft || EMPTY;
+  const [pendingRevision, setPendingRevision] = useState<number>();
+  const awaitingCanvas = choosing && pendingRevision === data.revision;
+  const canDraw = choosing && !occupied.includes(data.direction);
+  const editable = canDraw && !awaitingCanvas;
+  // Only stroke updates pack runs of transparent pixels. Full snapshots are hex.
+  const remote = useMemo(
+    () =>
+      (data.draft || EMPTY).replace(/z(\d{1,4})z/g, (_, count) =>
+        '0'.repeat(Number(count)),
+      ),
+    [data.draft],
+  );
   const server = useRef({
     pixels: remote,
     revision: data.revision,
@@ -377,6 +411,8 @@ function Studio() {
   const [surface, setSurface] = useState<Surface | null>(null);
   const [failed, setFailed] = useState(false);
   const [color, setColor] = useState(1);
+  const [tool, setTool] = useState<Tool>('brush');
+  const [size, setSize] = useState(1);
   const [pixels, setPixels] = useState(remote);
   const current = useRef(remote);
   const committed = useRef(remote);
@@ -384,6 +420,7 @@ function Studio() {
   const sendTimer = useRef<number | undefined>(undefined);
   const strokeTimer = useRef<number | undefined>(undefined);
   const history = useRef<string[]>([]);
+  const reviewHistory = useRef<string[] | null>(null);
   const stroke = useRef<{ id: number; before: string; point: Point } | null>(
     null,
   );
@@ -403,7 +440,17 @@ function Studio() {
   }, []);
 
   useEffect(() => {
-    if (!editable) return;
+    if (!awaitingCanvas) return;
+    // A rejected operation (e.g. newly covered skin) may leave the revision unchanged.
+    const timer = window.setTimeout(
+      () => setPendingRevision(undefined),
+      ACK_TIMEOUT,
+    );
+    return () => window.clearTimeout(timer);
+  }, [awaitingCanvas]);
+
+  useEffect(() => {
+    if (!editable || preferences) return;
     const audio = new Audio(resolveAsset('tattoo_machine.ogg'));
     audio.loop = true;
     audio.volume = 0.2;
@@ -412,7 +459,7 @@ function Studio() {
       stopMotor();
       motor.current = null;
     };
-  }, [editable, stopMotor]);
+  }, [editable, preferences, stopMotor]);
 
   useEffect(() => {
     let active = true;
@@ -474,17 +521,36 @@ function Studio() {
   // A status-only update must not rewind the brush or clear unsent edits.
   useEffect(() => {
     const previous = server.current;
+    server.current = {
+      pixels: remote,
+      revision: data.revision,
+      rejected: data.drawRejected,
+    };
+    // A delayed review response always displays exactly what the server approved.
+    if (artist && !choosing) {
+      window.clearTimeout(sendTimer.current);
+      window.clearTimeout(strokeTimer.current);
+      strokeTimer.current = undefined;
+      stroke.current = null;
+      flight.current = null;
+      current.current = committed.current = remote;
+      if (reviewHistory.current) {
+        history.current = reviewHistory.current;
+        reviewHistory.current = null;
+      }
+      setPendingRevision(undefined);
+      setSync('idle');
+      setPainting(false);
+      setCursor(null);
+      setPixels(remote);
+      return;
+    }
     if (
       previous.pixels === remote &&
       previous.revision === data.revision &&
       previous.rejected === data.drawRejected
     )
       return;
-    server.current = {
-      pixels: remote,
-      revision: data.revision,
-      rejected: data.drawRejected,
-    };
     const sent = flight.current;
     if (sent) {
       if (sent.revision !== data.revision && sent.pixels === remote) {
@@ -526,21 +592,24 @@ function Studio() {
     data.revision,
     data.drawRejected,
     data.drawRejectedRevision,
+    artist,
+    choosing,
     editable,
     flush,
     stopMotor,
   ]);
 
+  const displayedPixels = choosing ? pixels : remote;
   useEffect(() => {
     if (surface && editor.current && preview.current) {
       renderTattoo(
         surface,
-        pixels,
+        displayedPixels,
         data.palette,
         editor.current,
         preview.current,
       );
-      if (cursor) {
+      if (cursor && editable) {
         const detail = editor.current.getContext('2d')!;
         detail.save();
         detail.globalCompositeOperation = 'difference';
@@ -552,7 +621,7 @@ function Studio() {
       ctx?.clearRect(0, 0, SIZE, SIZE);
       ctx?.drawImage(preview.current, 0, 0);
     }
-  }, [surface, pixels, data.palette, cursor]);
+  }, [surface, displayedPixels, data.palette, cursor, editable]);
 
   function commit(next: string) {
     window.clearTimeout(strokeTimer.current);
@@ -587,17 +656,19 @@ function Studio() {
 
   function paint(point: Point) {
     if (!surface || !stroke.current) return;
-    const chars = current.current.split('');
-    const plot = (x: number, y: number) => {
-      if (x < 0 || y < 0 || x >= DETAIL || y >= DETAIL) return;
-      const cell = Math.floor(y / 2) * SIZE + Math.floor(x / 2);
-      if (surface.alpha[cell * 4 + 3])
-        chars[y * DETAIL + x] = color.toString(16);
-    };
-    bresenhamLine(...stroke.current.point, ...point, plot);
-    plot(...point);
+    const ink = tool === 'eraser' ? '0' : color.toString(16);
+    const next =
+      tool === 'fill'
+        ? fillArea(current.current, surface.alpha, point, ink)
+        : paintLine(
+            current.current,
+            surface.alpha,
+            stroke.current.point,
+            point,
+            ink,
+            size,
+          );
     stroke.current.point = point;
-    const next = chars.join('');
     if (next === current.current) return;
     current.current = next;
     setPixels(next);
@@ -608,7 +679,7 @@ function Studio() {
         flush();
       }, 150);
     }
-    if (color && motor.current) {
+    if (tool !== 'eraser' && motor.current) {
       if (motorIdle.current === undefined) {
         motor.current.play().catch(() => {});
       }
@@ -636,13 +707,47 @@ function Studio() {
 
   const hasInk = pixels !== EMPTY;
   const views = data.phase === 'draft' ? undefined : data.tattooViews;
-  const busy = sync !== 'idle' || painting || pixels !== remote;
+  const busy =
+    awaitingCanvas || sync !== 'idle' || painting || pixels !== remote;
+  const flipped = useMemo(
+    () =>
+      editable && hasInk && surface && !painting
+        ? flipDrawing(pixels, surface.alpha)
+        : null,
+    [editable, hasInk, pixels, surface, painting],
+  );
   const scale = surface
     ? Math.min(12, Math.floor(252 / Math.max(surface.width, surface.height)))
     : 1;
   return (
     <>
-      <Section title={`${data.targetName} · ${data.zone}`}>
+      <Section
+        title={
+          preferences && choosing && !editing
+            ? data.targetName
+            : `${data.targetName} · ${data.zone}`
+        }
+        buttons={
+          preferences &&
+          !editing &&
+          choosing && (
+            <Dropdown
+              width={15}
+              disabled={hasInk || busy}
+              selected={data.zoneId}
+              displayText={data.zone}
+              options={data.zones.map((zone) => ({
+                value: zone.id,
+                displayText: zone.name,
+              }))}
+              onSelected={(id) => {
+                setPendingRevision(data.revision);
+                act('zone', { zone: id, revision: data.revision });
+              }}
+            />
+          )
+        }
+      >
         {choosing ? (
           <Box mb={0.5}>
             <Button.Checkbox
@@ -707,6 +812,7 @@ function Studio() {
               key={dir}
               selected={dir === data.direction}
               disabled={
+                editing ||
                 occupied.includes(dir) ||
                 hasInk ||
                 busy ||
@@ -717,7 +823,10 @@ function Studio() {
                   ? 'На этой стороне уже есть татуировка'
                   : undefined
               }
-              onClick={() => act('direction', { direction: dir })}
+              onClick={() => {
+                setPendingRevision(data.revision);
+                act('direction', { direction: dir });
+              }}
             >
               {label}
             </Button>
@@ -740,7 +849,7 @@ function Studio() {
                   aria-label="Эскиз на выбранном участке кожи"
                   aria-description={
                     editable
-                      ? 'Стрелки перемещают кисть, пробел ставит точку.'
+                      ? 'Стрелки перемещают курсор, пробел применяет инструмент.'
                       : undefined
                   }
                   tabIndex={editable ? 0 : undefined}
@@ -809,6 +918,7 @@ function Studio() {
                       point,
                     };
                     paint(point);
+                    if (tool === 'fill') finishStroke();
                   }}
                   onPointerMove={(event) => {
                     if (stroke.current?.id === event.pointerId)
@@ -848,44 +958,94 @@ function Studio() {
           </Section>
         </Stack.Item>
       </Stack>
-      {editable && (
-        <Section title="Чернила">
+      {canDraw && (
+        <Section
+          title="Чернила"
+          buttons={
+            <>
+              <Button
+                icon="rotate-left"
+                disabled={!editable || !history.current.length || painting}
+                onClick={() => commit(history.current.pop()!)}
+              >
+                Отменить штрих
+              </Button>
+              <Button.Confirm
+                disabled={!editable || !hasInk || painting}
+                confirmContent="Очистить?"
+                onClick={() => {
+                  remember(current.current);
+                  commit(EMPTY);
+                }}
+              >
+                Очистить
+              </Button.Confirm>
+            </>
+          }
+        >
+          <Stack align="center" mb={0.5}>
+            <Stack.Item>
+              {drawingTools.map(([id, icon, label]) => (
+                <Button
+                  key={id}
+                  icon={icon}
+                  selected={tool === id}
+                  onClick={() => setTool(id)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </Stack.Item>
+            <Stack.Item grow textAlign="center">
+              <Box inline mr={0.5} color="label">
+                Размер
+              </Box>
+              {[1, 2, 3, 4, 5].map((value) => (
+                <Button
+                  key={value}
+                  aria-label={`Размер кисти ${value}`}
+                  selected={size === value && tool !== 'fill'}
+                  disabled={tool === 'fill'}
+                  onClick={() => setSize(value)}
+                >
+                  {value}
+                </Button>
+              ))}
+            </Stack.Item>
+            <Stack.Item>
+              <Button
+                icon="arrows-left-right"
+                disabled={!flipped || flipped === pixels}
+                tooltip={
+                  hasInk && !painting && !flipped
+                    ? 'После отражения часть рисунка выйдет за границы кожи'
+                    : 'Отразить весь рисунок по горизонтали'
+                }
+                onClick={() => {
+                  if (!flipped || flipped === pixels) return;
+                  remember(current.current);
+                  commit(flipped);
+                }}
+              >
+                Отразить
+              </Button>
+            </Stack.Item>
+          </Stack>
           {data.palette.map((value, index) => (
             <Button
               key={value}
-              selected={color === index + 1}
+              selected={tool !== 'eraser' && color === index + 1}
               tooltip={value}
               aria-label={`Чернила ${pigments[value.toLowerCase()] || value}`}
-              onClick={() => setColor(index + 1)}
+              onClick={() => {
+                setColor(index + 1);
+                if (tool === 'eraser') setTool('brush');
+              }}
             >
               <ColorBox color={value} mr={0.5} />
               {pigments[value.toLowerCase()] || value}
             </Button>
           ))}
-          <Button
-            icon="eraser"
-            selected={color === 0}
-            onClick={() => setColor(0)}
-          >
-            Ластик
-          </Button>
-          <Button
-            icon="rotate-left"
-            disabled={!history.current.length}
-            onClick={() => commit(history.current.pop()!)}
-          >
-            Отменить штрих
-          </Button>
-          <Button.Confirm
-            disabled={!hasInk}
-            confirmContent="Очистить?"
-            onClick={() => {
-              remember(current.current);
-              commit(EMPTY);
-            }}
-          >
-            Очистить
-          </Button.Confirm>
         </Section>
       )}
       <Section>
@@ -916,9 +1076,15 @@ function Studio() {
             <Button
               color="good"
               disabled={!surface || !hasInk || busy}
-              onClick={() => act('review', { revision: data.revision })}
+              onClick={() => {
+                reviewHistory.current = history.current.slice();
+                setPendingRevision(data.revision);
+                act('review', { revision: data.revision });
+              }}
             >
-              {data.practice ? 'Проверить эскиз' : 'Показать на согласование'}
+              {preferences || data.practice
+                ? 'Проверить эскиз'
+                : 'Показать на согласование'}
             </Button>
           ) : (
             <Box inline mr={1}>
@@ -948,7 +1114,12 @@ function Studio() {
                 </Box>
               </Box>
             )}
-            {artist && !data.practice ? (
+            {preferences && (
+              <Box color="label" mb={1}>
+                Рисунок будет виден при следующем появлении персонажа.
+              </Box>
+            )}
+            {artist && !data.practice && !preferences ? (
               <Box inline mr={1}>
                 Клиент рассматривает эскиз.
               </Box>
@@ -957,10 +1128,17 @@ function Studio() {
                 color="good"
                 disabled={!surface}
                 onClick={() =>
-                  act('approve', { revision: data.revision, save })
+                  act('approve', {
+                    revision: data.revision,
+                    save: preferences || save,
+                  })
                 }
               >
-                {data.practice ? 'Нанести на манекен' : 'Одобрить нанесение'}
+                {preferences
+                  ? 'Сохранить на персонаже'
+                  : data.practice
+                    ? 'Нанести на манекен'
+                    : 'Одобрить нанесение'}
               </Button>
             )}
             <Button onClick={() => act('revise', { revision: data.revision })}>
@@ -974,7 +1152,7 @@ function Studio() {
           </Box>
         )}
         <Button color="bad" onClick={() => act('cancel')}>
-          Прервать сеанс
+          {preferences ? 'Отмена' : 'Прервать сеанс'}
         </Button>
       </Section>
       {choosing && data.stencils && (
@@ -983,6 +1161,10 @@ function Studio() {
           busy={busy}
           hasInk={hasInk}
           editable={editable}
+          onApply={(id) => {
+            setPendingRevision(data.revision);
+            act('apply_stencil', { id, revision: data.revision });
+          }}
         />
       )}
       {choosing && !data.stencils && data.stencilError && (
@@ -997,11 +1179,13 @@ function StencilLibrary({
   busy,
   hasInk,
   editable,
+  onApply,
 }: {
   stencils: Stencil[];
   busy: boolean;
   hasInk: boolean;
   editable: boolean;
+  onApply: (id: string) => void;
 }) {
   const { act, data } = useBackend<StudioData>();
   const [name, setName] = useState('');
@@ -1030,12 +1214,7 @@ function StencilLibrary({
             <Button
               disabled={busy || !editable || hasInk}
               tooltip={hasInk ? 'Для трафарета нужен чистый холст' : undefined}
-              onClick={() =>
-                act('apply_stencil', {
-                  id: selected.id,
-                  revision: data.revision,
-                })
-              }
+              onClick={() => onApply(selected.id)}
             >
               На холст
             </Button>

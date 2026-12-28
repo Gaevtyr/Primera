@@ -9,4 +9,5 @@
 #include "code/session.dm"
 #include "code/stencils.dm"
 #include "code/removal.dm"
+#include "code/preferences.dm"
 #undef TRAIT_IN_TATTOO_SESSION

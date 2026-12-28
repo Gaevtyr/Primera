@@ -1,7 +1,7 @@
-/// One machine and the exact limb selected on a customer or a training mannequin.
+/// A drawing session on a customer, a training mannequin or a character preview.
 /datum/tattoo_session
 	var/obj/item/tattoo_machine/machine
-	var/mob/living/artist
+	var/mob/artist
 	var/mob/living/carbon/human/customer
 	var/obj/item/bodypart/limb
 	/// The artist can approve a sketch only when this session began on an empty practice target.
@@ -30,23 +30,24 @@
 	/// The motor is audible only while the needle is working on the customer.
 	var/datum/sound_token/motor_sound
 
-/datum/tattoo_session/New(obj/item/tattoo_machine/machine, mob/living/artist, mob/living/carbon/human/customer, obj/item/bodypart/limb)
+/datum/tattoo_session/New(obj/item/tattoo_machine/machine, mob/artist, mob/living/carbon/human/customer, obj/item/bodypart/limb)
 	. = ..()
 	src.machine = machine
 	src.artist = artist
 	src.customer = customer
 	src.limb = limb
-	practice = is_tattoo_practice_target(customer)
-	palette = machine.tattoo_palette(customer)
+	if(machine)
+		practice = is_tattoo_practice_target(customer)
+		palette = machine.tattoo_palette(customer)
+		ADD_TRAIT(customer, TRAIT_IN_TATTOO_SESSION, REF(src))
+		RegisterSignal(machine, COMSIG_ITEM_DROPPED, PROC_REF(end_session))
+		RegisterSignals(limb, list(COMSIG_QDELETING, COMSIG_BODYPART_CHANGED_OWNER), PROC_REF(end_session))
 	invalid_ink = regex(@"[^" + copytext("0123456789abcdef", 1, length(palette) + 2) + "]")
 	if(isnull(empty_bitmap))
 		empty_bitmap = repeat_string(4096, "0")
 	bitmap = empty_bitmap
-	ADD_TRAIT(customer, TRAIT_IN_TATTOO_SESSION, REF(src))
-	RegisterSignal(machine, COMSIG_ITEM_DROPPED, PROC_REF(end_session))
 	RegisterSignals(artist, list(COMSIG_QDELETING, COMSIG_MOB_LOGOUT), PROC_REF(end_session))
 	RegisterSignals(customer, list(COMSIG_QDELETING, COMSIG_MOB_LOGIN, COMSIG_MOB_LOGOUT, COMSIG_MOB_MIND_TRANSFERRED_INTO), PROC_REF(end_session))
-	RegisterSignals(limb, list(COMSIG_QDELETING, COMSIG_BODYPART_CHANGED_OWNER), PROC_REF(end_session))
 
 /datum/tattoo_session/Destroy()
 	QDEL_NULL(motor_sound)
@@ -60,9 +61,10 @@
 		if(blood_bead)
 			customer.cut_overlay(blood_bead)
 			blood_bead = null
-		REMOVE_TRAIT(customer, TRAIT_IN_TATTOO_SESSION, REF(src))
+		if(machine)
+			REMOVE_TRAIT(customer, TRAIT_IN_TATTOO_SESSION, REF(src))
 		UnregisterSignal(customer, list(COMSIG_QDELETING, COMSIG_MOB_LOGIN, COMSIG_MOB_LOGOUT, COMSIG_MOB_MIND_TRANSFERRED_INTO))
-	if(limb)
+	if(machine && limb)
 		UnregisterSignal(limb, list(COMSIG_QDELETING, COMSIG_BODYPART_CHANGED_OWNER))
 	SStgui.close_uis(src)
 	machine = null
@@ -85,9 +87,13 @@
 		&& artist.stat == STABLE && customer.stat == STABLE && artist.is_holding(machine) \
 		&& artist.Adjacent(customer) && limb?.owner == customer && limb.tattoo_is_exposed() && IS_ORGANIC_LIMB(limb)
 
+/// The character editor must also respect saved drawings that the current skin cannot display.
+/datum/tattoo_session/proc/is_occupied(direction)
+	return limb.has_drawn_tattoo(direction)
+
 /// Build a same-size binary mask once per view, in the editor's top-left row order.
 /datum/tattoo_session/proc/set_view(new_side)
-	if(!(new_side in GLOB.cardinals) || bitmap != empty_bitmap || limb.has_drawn_tattoo(all_views ? null : new_side))
+	if(!(new_side in GLOB.cardinals) || bitmap != empty_bitmap || is_occupied(all_views ? null : new_side))
 		return FALSE
 	var/icon/mask = limb.tattoo_skin_icon(new_side)
 	if(!mask)
@@ -146,7 +152,7 @@
 	return TRUE
 
 /datum/tattoo_session/ui_host(mob/user)
-	return machine
+	return machine || customer
 
 /// Updates during the initial window handshake are skipped by tgui.send_update().
 /datum/tgui/tattoo_studio/on_message(type, list/payload, list/href_list)
@@ -159,7 +165,7 @@
 	assets = list("tattoo_machine.ogg" = 'modular_bandastation/tattoo_artist/sound/tattoo_machine.ogg')
 
 /datum/tattoo_session/ui_assets(mob/user)
-	if(user == artist && !istype(src, /datum/tattoo_session/removal))
+	if(machine && user == artist && !istype(src, /datum/tattoo_session/removal))
 		return list(get_asset_datum(/datum/asset/simple/tattoo_studio_audio))
 	return ..()
 
@@ -171,7 +177,7 @@
 		return
 	ui = SStgui.try_update_ui(user, src, ui)
 	if(!ui)
-		ui = new /datum/tgui/tattoo_studio(user, src, "TattooStudio", "Тату-сеанс")
+		ui = new /datum/tgui/tattoo_studio(user, src, "TattooStudio", machine ? "Тату-сеанс" : "Татуировки персонажа")
 		ui.set_autoupdate(FALSE)
 		if(!ui.open())
 			qdel(ui)
@@ -212,7 +218,7 @@
 	var/can_edit_stencils = user == artist && phase == "draft"
 	var/list/occupied = list()
 	for(var/direction in GLOB.cardinals)
-		if(limb.has_drawn_tattoo(direction))
+		if(is_occupied(direction))
 			occupied += direction
 	return list(
 		"role" = user == artist ? "artist" : "client",
@@ -238,6 +244,21 @@
 		"stencilError" = can_edit_stencils ? stencil_error : null,
 	)
 
+/// Transparent runs dominate the 64x64 canvas. The delimiter is outside the ink alphabet.
+/proc/tattoo_pack_clear_run(run)
+	return "z[length(run)]z"
+
+/// A complete, compact snapshot lets either viewer recover even if they missed a stroke.
+/datum/tattoo_session/proc/stroke_update()
+	var/static/regex/clear_runs = regex(@"0{5,}", "g")
+	return list(
+		"draft" = clear_runs.Replace(bitmap, GLOBAL_PROC_REF(tattoo_pack_clear_run)),
+		"revision" = revision,
+		"drawRejected" = draw_rejected,
+		"drawRejectedRevision" = draw_rejected_revision,
+		"stencilError" = null,
+	)
+
 /datum/tattoo_session/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
 	. = ..()
 	if(.)
@@ -245,11 +266,28 @@
 	if(!can_continue())
 		return FALSE
 	var/old_phase = phase
+	var/old_rejected = draw_rejected
 	. = handle_action(ui.user, action, params)
-	if(. && !QDELETED(src) && !practice && old_phase != "review" && phase == "review")
+	// TGUI merges partial data. Keep the regular full update for rejection, sync and view changes.
+	if(. && (action == "draw_patch" || action == "draw") && old_rejected == draw_rejected)
+		var/list/update = stroke_update()
+		for(var/datum/tgui/viewer as anything in open_uis)
+			if(QDELETED(viewer) || viewer.closing || QDELETED(viewer.user))
+				continue
+			viewer.process_status()
+			if(viewer.status >= UI_UPDATE)
+				viewer.send_update(custom_data = update)
+		return FALSE
+	if(. && !QDELETED(src) && machine && !practice && old_phase != "review" && phase == "review")
 		notify_customer()
 		if(!SStgui.get_open_ui(customer, src))
 			ui_interact(customer)
+
+/datum/tattoo_session/proc/report_error(mob/user, message)
+	if(machine)
+		machine.balloon_alert(user, message)
+	else
+		to_chat(user, span_warning("Татуировки — [message]."))
 
 /// Role and phase checks are shared by both windows.
 /datum/tattoo_session/proc/handle_action(mob/user, action, list/params)
@@ -269,8 +307,8 @@
 				return FALSE
 			if(enabled == all_views)
 				return TRUE
-			if(enabled && limb.has_drawn_tattoo())
-				machine.balloon_alert(user, "один из ракурсов уже занят")
+			if(enabled && is_occupied())
+				report_error(user, "один из ракурсов уже занят")
 				return FALSE
 			all_views = enabled
 			revision++
@@ -279,7 +317,7 @@
 				if(set_view(params["direction"]))
 					stencil_error = null
 				else
-					machine.balloon_alert(user, "ракурс недоступен")
+					report_error(user, "ракурс недоступен")
 		if("draw", "draw_patch")
 			if(user != artist || phase != "draft")
 				return FALSE
@@ -311,17 +349,17 @@
 				return FALSE
 			if(("revision" in params) && params["revision"] != revision)
 				return TRUE
-			if(limb.has_drawn_tattoo(all_views ? null : side))
-				machine.balloon_alert(user, "здесь уже есть татуировка")
+			if(is_occupied(all_views ? null : side))
+				report_error(user, "здесь уже есть татуировка")
 				return FALSE
 			var/datum/tattoo_design/design = new
 			if(!design.prepare(limb, side, bitmap, palette, all_views = all_views))
 				qdel(design)
-				machine.balloon_alert(user, "эскиз не подходит участку")
+				report_error(user, "эскиз не подходит участку")
 				return FALSE
 			if(!design.ink_is_exposed(limb))
 				qdel(design)
-				machine.balloon_alert(user, all_views ? "откройте кожу со всех сторон" : "откройте выбранный участок кожи")
+				report_error(user, all_views ? "откройте кожу со всех сторон" : "откройте выбранный участок кожи")
 				return FALSE
 			if(!all_views)
 				design.view_previews = list(list("direction" = side, "image" = design.examine_image_url))

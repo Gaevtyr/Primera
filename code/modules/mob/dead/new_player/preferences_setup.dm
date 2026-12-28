@@ -109,6 +109,8 @@
 
 	// Set up the dummy for its photoshoot
 	apply_prefs_to(mannequin, TRUE)
+	if(mannequin == character_preview_view?.body)
+		mannequin.restore_saved_tattoos(src, default_slot)
 
 	mannequin.job = preview_job.title
 	mannequin.dress_up_as_job(

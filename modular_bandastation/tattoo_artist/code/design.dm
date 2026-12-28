@@ -236,7 +236,8 @@
 	target_ref = WEAKREF(limb)
 	skin_key = limb.tattoo_skin_key()
 	render_key = md5("[skin_key]:[side]:[all_views]:[bitmap]:[jointext(palette, ",")]")
-	examine_image_url = tattoo_view_image(skin, detail, limb.draw_color, left, bottom, right, top)
+	if(!ignore_clothing || !isdummy(limb.owner))
+		examine_image_url = tattoo_view_image(skin, detail, limb.draw_color, left, bottom, right, top)
 	if(all_views)
 		build_tattoo_views(projection_skins, limb.draw_color, world_frame, blank, make_previews = !ignore_clothing)
 	else
@@ -245,6 +246,10 @@
 	return TRUE
 
 /datum/tattoo_design/proc/side_label()
+	return tattoo_side_label(side, all_views)
+
+/// A saved drawing can be listed even if the current species cannot wear it.
+/proc/tattoo_side_label(side, all_views)
 	if(all_views)
 		return "все ракурсы"
 	switch(side)
@@ -301,6 +306,9 @@
 		lower_leg_art = icon(design.world_icon)
 		lower_leg_art.Blend(icon('icons/mob/leg_masks.dmi', "[state]_lower"), ICON_MULTIPLY)
 		set_layer("lower_leg", (BODYPARTS_LAYER + BODYPARTS_LOW_LAYER) / 2)
+	// A preview replaces its limbs on each refresh and never participates in examination.
+	if(isdummy(limb.owner))
+		return
 	RegisterSignal(limb, COMSIG_BODYPART_ATTACHED, PROC_REF(on_attached))
 	RegisterSignal(limb, COMSIG_BODYPART_REMOVED, PROC_REF(on_removed))
 	RegisterSignal(limb, COMSIG_ATOM_EXAMINE, PROC_REF(on_examine))

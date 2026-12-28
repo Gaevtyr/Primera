@@ -13,6 +13,9 @@
 /// Round-local bindings survive reconnects and are dropped when a slot is deleted or reused.
 /datum/preferences/var/list/tattoo_slot_owners
 
+/// Invalidates pending menu actions when a drawing changes, including from the examine panel.
+/datum/preferences/var/tattoo_revision = 0
+
 /datum/preferences/proc/get_tattoo_slot(slot)
 	if(!load_and_save || !savefile?.path || !parent)
 		return null
@@ -69,18 +72,34 @@
 	return islist(record) && record["skin"] == design.skin_key && record["bitmap"] == design.bitmap \
 		&& (record["all_views"] == TRUE) == design.all_views && compare_list(record["palette"], design.palette)
 
-/datum/preferences/proc/set_saved_tattoo(slot, obj/item/bodypart/limb, datum/tattoo_design/design, save)
+/// The current round and the character editor can both write to the same slot.
+/// A null side requests the entire limb, including sides hidden by a different skin.
+/proc/saved_tattoo_occupies(list/records, zone, side, list/replacing)
+	if(!islist(records))
+		return FALSE
+	for(var/direction in GLOB.cardinals)
+		var/list/record = records["[zone]:[direction]"]
+		if(islist(record) && record != replacing && (isnull(side) || side == direction || record["all_views"] == TRUE))
+			return TRUE
+	return FALSE
+
+/// Replace an existing drawing only if the exact record opened by the editor is still there.
+/datum/preferences/proc/set_saved_tattoo(slot, obj/item/bodypart/limb, datum/tattoo_design/design, save, list/replacing)
 	var/list/profile = get_tattoo_slot(slot)
 	if(!profile || !istype(limb) || !istype(design) || !(limb.body_zone in GLOB.all_body_zones) || !(design.side in GLOB.cardinals))
 		return FALSE
 	// Write only a completed server-side drawing still on the limb it was prepared for.
 	if(!design.world_icon || design.target_ref?.resolve() != limb || design.skin_key != limb.tattoo_skin_key() || !limb.has_drawn_tattoo(design.side, design))
 		return FALSE
-	if(!!save == has_saved_tattoo(slot, limb, design))
-		return TRUE
 	var/list/records = profile["drawn_tattoos"]
 	var/location = "[limb.body_zone]:[design.side]"
+	if(replacing && (!save || !islist(records) || records[location] != replacing))
+		return FALSE
+	if(!!save == has_saved_tattoo(slot, limb, design))
+		return TRUE
 	if(save)
+		if(saved_tattoo_occupies(records, limb.body_zone, design.all_views ? null : design.side, replacing))
+			return FALSE
 		if(!islist(records))
 			records = list()
 			profile["drawn_tattoos"] = records
@@ -94,11 +113,19 @@
 		records -= location
 		if(!length(records))
 			profile -= "drawn_tattoos"
-	savefile.save()
+	save_tattoo_changes(slot)
 	return TRUE
 
+/// Keep an open character menu in sync with edits made in the studio or examine panel.
+/datum/preferences/proc/save_tattoo_changes(slot)
+	savefile.save()
+	if(slot == default_slot && character_preview_view)
+		tattoo_revision++
+		character_preview_view.update_body()
+		SStgui.update_uis(src)
+
 /// Rebuild healed artwork from bounded data using the new body's actual limb sprites.
-/mob/living/carbon/human/proc/restore_saved_tattoos(datum/preferences/preferences, slot)
+/mob/living/carbon/human/proc/restore_saved_tattoos(datum/preferences/preferences, slot, list/skip_record)
 	var/list/profile = preferences?.get_tattoo_slot(slot)
 	var/list/records = profile?["drawn_tattoos"]
 	if(!islist(records) || !length(records))
@@ -113,7 +140,7 @@
 		for(var/all_views in list(TRUE, FALSE))
 			for(var/side in GLOB.cardinals)
 				var/list/record = records["[zone]:[side]"]
-				if(!islist(record) || record["skin"] != skin || (record["all_views"] == TRUE) != all_views || limb.has_drawn_tattoo(side))
+				if(!islist(record) || record == skip_record || record["skin"] != skin || (record["all_views"] == TRUE) != all_views || limb.has_drawn_tattoo(side))
 					continue
 				var/datum/tattoo_design/design = new
 				if(design.prepare(limb, side, record["bitmap"], record["palette"], ignore_clothing = TRUE, all_views = all_views) && limb.apply_drawn_tattoo(design, restoring = TRUE))
