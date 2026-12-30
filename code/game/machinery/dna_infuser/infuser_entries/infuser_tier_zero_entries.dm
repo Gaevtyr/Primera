@@ -72,7 +72,7 @@
 /datum/infuser_entry/lizard
 	name = "Lizard"
 	infuse_mob_name = "lacertilia"
-	desc = "Turns out infusing most humanoids with lizard DNA creates features remarkably similar to those of lizardpeople. What a strange coincidence."
+	desc = "Turns out infusing most humanoids with lizard DNA creates features remarkably similar to those of unathi. What a strange coincidence."
 	threshold_desc = DNA_INFUSION_NO_THRESHOLD
 	qualities = list(
 		"long tails",

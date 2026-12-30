@@ -42,7 +42,7 @@
 	///List of species that can be scanned by the gate. Supports adding more species' IDs during in-game.
 	var/static/list/available_species = list(
 		SPECIES_HUMAN,
-		SPECIES_LIZARD,
+		SPECIES_UNATHI,
 		SPECIES_FLYPERSON,
 		SPECIES_FELINE,
 		SPECIES_PLASMAMAN,

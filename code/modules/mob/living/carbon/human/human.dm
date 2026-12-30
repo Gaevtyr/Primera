@@ -1113,13 +1113,13 @@
 	race = /datum/species/jelly/luminescent
 
 /mob/living/carbon/human/species/lizard
-	race = /datum/species/lizard
+	race = /datum/species/unathi
 
 /mob/living/carbon/human/species/lizard/ashwalker
-	race = /datum/species/lizard/ashwalker
+	race = /datum/species/unathi/ashwalker
 
 /mob/living/carbon/human/species/lizard/silverscale
-	race = /datum/species/lizard/silverscale
+	race = /datum/species/unathi/silverscale
 
 /mob/living/carbon/human/species/spirit
 	race = /datum/species/spirit

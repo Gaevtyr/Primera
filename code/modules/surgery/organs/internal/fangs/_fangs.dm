@@ -84,10 +84,10 @@
 		wittle_kitty_cat_that_bities_real_hard_nya.adjust_nutrition(damage*0.1)
 
 /obj/item/organ/fangs/lizard
-	name = "lizard fangs"
+	name = "unathi fangs"
 
 /obj/item/organ/fangs/lizard/ash
-	name = "corrupted lizard fangs"
+	name = "corrupted unathi fangs"
 	bite_high = 12
 	bite_effectiveness = 15
 	bite_pummeling_bonus = 0.5

@@ -35,4 +35,4 @@
 	TEST_ASSERT_NOTNULL(quirk, "Cybernetic rejection is missing from character preferences.")
 	TEST_ASSERT_EQUAL(quirk.value, -6, "Cybernetic rejection has the wrong point cost.")
 	TEST_ASSERT(quirk.is_species_appropriate(/datum/species/human), "Humans cannot select cybernetic rejection.")
-	TEST_ASSERT(quirk.is_species_appropriate(/datum/species/lizard), "Lizards cannot select cybernetic rejection.")
+	TEST_ASSERT(quirk.is_species_appropriate(/datum/species/unathi), "Lizards cannot select cybernetic rejection.")

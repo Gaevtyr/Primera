@@ -27,7 +27,7 @@
 	/// All the categories of organs we can print.
 	var/list/categories = list(
 		SPECIES_HUMAN,
-		SPECIES_LIZARD,
+		SPECIES_UNATHI,
 		SPECIES_MOTH,
 		SPECIES_PLASMAMAN,
 		SPECIES_ETHEREAL,

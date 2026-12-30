@@ -13,7 +13,7 @@
 /// You do not need to raise this if you are adding new values that have sane defaults.
 /// Only raise this value when changing the meaning/format/name/layout of an existing value
 /// where you would want the updater procs below to run
-#define SAVEFILE_VERSION_MAX 53
+#define SAVEFILE_VERSION_MAX 54
 
 #define IS_DATA_OBSOLETE(version) (version == SAVE_DATA_OBSOLETE)
 #define SHOULD_UPDATE_DATA(version) (version >= SAVE_DATA_NO_ERROR && version < SAVEFILE_VERSION_MAX)
@@ -116,6 +116,26 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 			var/keys = key_bindings["swap_hands"]
 			key_bindings -= "swap_hands"
 			key_bindings["swap_hands_row"] = keys
+
+/// One-time rewrite of serialized Unathi IDs, accessory keys, and Bilingual's language name.
+/datum/preferences/proc/migrate_unathi_preferences(list/save_data)
+	if(save_data["species"] == "lizard")
+		save_data["species"] = SPECIES_UNATHI
+	if(save_data["language"] == "Draconic")
+		save_data["language"] = /datum/language/draconic::name
+
+	var/list/random_fields = save_data["randomise"]
+	for(var/feature in list("body_markings", "frills", "horns", "legs", "snout", "spines", "tail"))
+		var/old_key = "feature_lizard_[feature]"
+		var/new_key = "feature_unathi_[feature]"
+		if(old_key in save_data)
+			if(!(new_key in save_data))
+				save_data[new_key] = save_data[old_key]
+			save_data -= old_key
+		if(islist(random_fields) && (old_key in random_fields))
+			if(!(new_key in random_fields))
+				random_fields[new_key] = random_fields[old_key]
+			random_fields -= old_key
 
 /datum/preferences/proc/update_character(current_version, list/save_data)
 	if (current_version < 41)
@@ -380,6 +400,10 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 		default_slot = sanitize_integer(original_default_slot, 1, max_save_slots, initial(default_slot))
 		savefile.set_entry("default_slot", default_slot)
 		return FALSE
+
+	// Migrate renamed IDs and keys before read_preference can replace them with defaults.
+	if(SHOULD_UPDATE_DATA(data_validity_integer) && data_validity_integer < 54)
+		migrate_unathi_preferences(save_data)
 
 	// BANDASTATION EDIT START - Defaults must never read dependent values from the previous character slot
 	for (var/datum/preference/preference as anything in get_preferences_in_priority_order())

@@ -1,5 +1,5 @@
 /datum/language/draconic
-	name = "Draconic"
+	name = "Синта'унати"
 	desc = "Общий язык унатхов, состоящий из шипящих и дребезжащих звуков."
 	key = "o"
 	flags = LANGUAGE_TONGUELESS_SPEECH
@@ -21,9 +21,6 @@
 	special_characters = list("-")
 	icon_state = "lizard"
 	default_priority = 90
-	default_name_syllable_min = 3
-	default_name_syllable_max = 5
-	random_name_spacer = "-"
 
 /datum/language/draconic/get_random_name(
 	gender = NEUTER,
@@ -32,11 +29,32 @@
 	syllable_max = default_name_syllable_max,
 	force_use_syllables = FALSE,
 )
-	if(force_use_syllables)
-		return ..()
-	if(gender != MALE && gender != FEMALE)
-		gender = pick(MALE, FEMALE)
-
-	if(gender == MALE)
-		return "[pick(GLOB.lizard_names_male)][random_name_spacer][pick(GLOB.lizard_names_male)]"
-	return "[pick(GLOB.lizard_names_female)][random_name_spacer][pick(GLOB.lizard_names_female)]"
+	// Sinta'unati names use a separate phonetic pool so speech scrambling stays unchanged.
+	var/static/list/name_syllables = list(
+		"за", "зэ", "зи", "зо", "зу", "са", "сэ", "си", "со", "су",
+		"сса", "сси", "ссо", "ссу", "ша", "ши", "шо", "шу", "ща", "щи", "щу",
+		"ха", "хэ", "хи", "хо", "ху", "ка", "кэ", "ки", "ко", "ку",
+		"кха", "кхи", "кху", "ска", "ске", "ски", "ско", "ску",
+		"ла", "ли", "ло", "лу", "ра", "рэ", "ри", "ро", "ру",
+		"аз", "из", "оз", "уз", "ас", "ис", "ос", "ус", "ах", "их", "ух",
+		"ак", "ик", "ук", "ар", "ир", "ур", "ал", "ил", "ул", "кас", "ссар",
+	)
+	var/static/list/name_endings = list(
+		"за", "зи", "зо", "са", "си", "су", "ши", "шу", "щи", "ха", "хи", "хо",
+		"ка", "ки", "ло", "лу", "ра", "ри", "ру", "ски", "скел", "скек",
+		"ас", "ис", "ус", "ах", "их", "ух", "ар", "ир", "ур", "ал", "ил", "ул",
+		"х", "ш", "с", "сс", "к", "р", "л",
+	)
+	var/list/full_name = list()
+	for(var/part in 1 to name_count)
+		var/syllable_count = rand(syllable_min, syllable_max)
+		var/new_name = pick(name_syllables)
+		for(var/syllable = 2; syllable < syllable_count; syllable++)
+			new_name += pick(name_syllables)
+		if(syllable_count > 1)
+			new_name += pick(name_endings)
+		// Like Paradise, avoid runs of three or more consecutive "с" letters.
+		while(findtextEx(new_name, "ссс"))
+			new_name = replacetext(new_name, "ссс", "сс")
+		full_name += capitalize(new_name)
+	return jointext(full_name, random_name_spacer)

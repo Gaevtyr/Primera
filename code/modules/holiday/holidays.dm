@@ -365,7 +365,7 @@ GLOBAL_LIST_INIT(holiday_mail, list())
 
 //Draconic Day is celebrated on May 3rd, the date on which the Draconic language was merged (#26780)
 /datum/holiday/draconic_day
-	name = "Draconic Language Day"
+	name = "День языка синта'унати"
 	begin_month = MAY
 	begin_day = 3
 	holiday_mail = list(
@@ -374,10 +374,10 @@ GLOBAL_LIST_INIT(holiday_mail, list())
 	)
 
 /datum/holiday/draconic_day/greet()
-	return "On this day, Lizardkind celebrates their language with literature and other cultural works."
+	return "On this day, the Unathi celebrate their language with literature and other cultural works."
 
 /datum/holiday/draconic_day/get_station_name()
-	return pick("Draconic", "Literature", "Reading")
+	return pick("Синта'унати", "Literature", "Reading")
 
 /datum/holiday/firefighter
 	name = "Firefighter's Day"
@@ -628,7 +628,7 @@ GLOBAL_LIST_INIT(holiday_mail, list())
 	holiday_mail = list(/obj/item/toy/plush/lizard_plushie)
 
 /datum/holiday/tiziran_unification/greet()
-	return "On this day over 400 years ago, Lizardkind first united under a single banner, ready to face the stars as one unified people."
+	return "On this day over 400 years ago, the Unathi first united under a single banner, ready to face the stars as one unified people."
 
 /datum/holiday/tiziran_unification/get_station_name()
 	return pick("Tizira", "Lizard", "Imperial")

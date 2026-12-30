@@ -625,7 +625,7 @@
 	eater.apply_damage(10, TOX)
 	TEST_ASSERT_EQUAL(eater.get_tox_loss(), 9, "A perfect heart did not reduce incoming damage by ten percent.")
 	eater.set_tox_loss(0)
-	eater.set_species(/datum/species/lizard)
+	eater.set_species(/datum/species/unathi)
 	eater.apply_damage(10, TOX)
 	TEST_ASSERT_EQUAL(eater.get_tox_loss(), 9, "Changing species lost the perk's damage reduction.")
 	// Nine rewards in total reach the eight-heart cap and exercise one additional reward.

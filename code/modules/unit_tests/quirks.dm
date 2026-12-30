@@ -43,7 +43,7 @@
 /datum/unit_test/blood_deficiency_mail
 	var/list/species_to_test = list(
 		/datum/species/human = /obj/item/reagent_containers/blood/o_minus,
-		/datum/species/lizard = /obj/item/reagent_containers/blood/lizard,
+		/datum/species/unathi = /obj/item/reagent_containers/blood/lizard,
 		/datum/species/ethereal = /obj/item/reagent_containers/blood/ethereal,
 		/datum/species/skeleton = null, // Anyone with noblood should not get a blood bag
 		/datum/species/jelly = /obj/item/reagent_containers/blood/toxin,

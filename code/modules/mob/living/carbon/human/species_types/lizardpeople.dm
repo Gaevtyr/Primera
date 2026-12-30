@@ -1,9 +1,9 @@
-/datum/species/lizard
+/datum/species/unathi
 	primitive_form = /datum/species/monkey/stok
 	// Reptilian humanoids with scaled skin and tails.
-	name = "\improper Lizardperson"
-	plural_form = "Lizardfolk"
-	id = SPECIES_LIZARD
+	name = "\improper Unathi"
+	plural_form = "Unathi"
+	id = SPECIES_UNATHI
 	inherent_traits = list(
 		TRAIT_COLD_BLOODED,
 		TRAIT_MUTANT_COLORS,
@@ -11,6 +11,9 @@
 	inherent_biotypes = MOB_ORGANIC|MOB_HUMANOID|MOB_REPTILE
 	body_markings = list(
 		/datum/bodypart_overlay/simple/body_marking/lizard = SPRITE_ACCESSORY_NONE,
+		/datum/bodypart_overlay/simple/body_marking/unathi/markings = SPRITE_ACCESSORY_NONE,
+		/datum/bodypart_overlay/simple/body_marking/unathi/crest = SPRITE_ACCESSORY_NONE,
+		/datum/bodypart_overlay/simple/body_marking/unathi/crest/detail = SPRITE_ACCESSORY_NONE,
 	)
 	mutant_organs = list(
 		/obj/item/organ/horns = SPRITE_ACCESSORY_NONE,
@@ -49,22 +52,22 @@
 		BODY_ZONE_R_LEG = /obj/item/bodypart/leg/right/lizard,
 	)
 
-/datum/species/lizard/randomize_features()
+/datum/species/unathi/randomize_features()
 	var/list/features = ..()
 	features[FEATURE_LIZARD_MARKINGS] = pick(SSaccessories.feature_list[FEATURE_LIZARD_MARKINGS])
 	return features
 
-/datum/species/lizard/get_physical_attributes()
+/datum/species/unathi/get_physical_attributes()
 	return "Lizardpeople can withstand slightly higher temperatures than most species, but they are very vulnerable to the cold \
 		and can't regulate their body-temperature internally, making the vacuum of space extremely deadly to them."
 
-/datum/species/lizard/get_species_description()
+/datum/species/unathi/get_species_description()
 	return "The militaristic Lizardpeople hail originally from Tizira, but have grown \
 		throughout their centuries in the stars to possess a large spacefaring \
 		empire: though now they must contend with their younger, more \
 		technologically advanced Human neighbours."
 
-/datum/species/lizard/get_species_lore()
+/datum/species/unathi/get_species_lore()
 	return list(
 		"The face of conspiracy theory was changed forever the day mankind met the lizards.",
 
@@ -84,7 +87,7 @@
 	)
 
 // Override for the default temperature perks, so we can give our specific "cold blooded" perk.
-/datum/species/lizard/create_pref_temperature_perks()
+/datum/species/unathi/create_pref_temperature_perks()
 	var/list/to_add = list()
 
 	to_add += list(list(
@@ -101,10 +104,10 @@
 /*
 Lizard subspecies: ASHWALKERS
 */
-/datum/species/lizard/ashwalker
+/datum/species/unathi/ashwalker
 	name = "Ash Walker"
-	id = SPECIES_LIZARD_ASH
-	examine_limb_id = SPECIES_LIZARD
+	id = SPECIES_UNATHI_ASH
+	examine_limb_id = SPECIES_UNATHI
 	mutantlungs = /obj/item/organ/lungs/lavaland
 	mutantbrain = /obj/item/organ/brain/primitive
 	inherent_traits = list(
@@ -123,7 +126,7 @@ Lizard subspecies: ASHWALKERS
 	inherent_factions = list(FACTION_ASHWALKER)
 	species_language_holder = /datum/language_holder/lizard/ash
 	digitigrade_customization = DIGITIGRADE_FORCED
-	examine_limb_id = SPECIES_LIZARD
+	examine_limb_id = SPECIES_UNATHI
 	bodypart_overrides = list(
 		BODY_ZONE_HEAD = /obj/item/bodypart/head/lizard,
 		BODY_ZONE_CHEST = /obj/item/bodypart/chest/lizard,
@@ -133,16 +136,16 @@ Lizard subspecies: ASHWALKERS
 		BODY_ZONE_R_LEG = /obj/item/bodypart/leg/right/lizard,
 	)
 
-/datum/species/lizard/ashwalker/get_physical_attributes()
+/datum/species/unathi/ashwalker/get_physical_attributes()
 	return "Ash Walkers are identical to lizardpeople in almost all aspects. \
 		Unlike them, they're always digitigrade, they can breathe Lavaland's often noxious atmosphere and resist viruses. They are usually illiterate."
 
 /*
 Lizard subspecies: SILVER SCALED
 */
-/datum/species/lizard/silverscale
+/datum/species/unathi/silverscale
 	name = "Silver Scale"
-	id = SPECIES_LIZARD_SILVER
+	id = SPECIES_UNATHI_SILVER
 	inherent_biotypes = MOB_ORGANIC|MOB_HUMANOID|MOB_REPTILE
 	inherent_traits = list(
 		TRAIT_COLD_BLOODED,
@@ -158,16 +161,16 @@ Lizard subspecies: SILVER SCALED
 	species_language_holder = /datum/language_holder/lizard/silver
 	mutanttongue = /obj/item/organ/tongue/lizard/silver
 	changesource_flags = MIRROR_BADMIN | WABBAJACK | MIRROR_PRIDE | MIRROR_MAGIC | RACE_SWAP | ERT_SPAWN
-	examine_limb_id = SPECIES_LIZARD
+	examine_limb_id = SPECIES_UNATHI
 	///stored mutcolor for when we turn back off of a silverscale.
 	var/old_mutcolor
 
-/datum/species/lizard/silverscale/get_physical_attributes()
+/datum/species/unathi/silverscale/get_physical_attributes()
 	return "Silver Scales are to lizardpeople what angels are to humans. \
 		Mostly identical, they are holy, don't breathe, don't get viruses, their hide cannot be pierced, love the taste of wine, \
 		and their tongue allows them to turn into a statue, for some reason."
 
-/datum/species/lizard/silverscale/on_species_gain(mob/living/carbon/human/new_silverscale, datum/species/old_species, pref_load, regenerate_icons)
+/datum/species/unathi/silverscale/on_species_gain(mob/living/carbon/human/new_silverscale, datum/species/old_species, pref_load, regenerate_icons)
 	old_mutcolor = new_silverscale.dna.features[FEATURE_MUTANT_COLOR]
 	new_silverscale.dna.features[FEATURE_MUTANT_COLOR] = "#eeeeee"
 	new_silverscale.add_eye_color("#0000a0", EYE_COLOR_SPECIES_PRIORITY)
@@ -175,9 +178,20 @@ Lizard subspecies: SILVER SCALED
 	new_silverscale.add_filter("silver_glint", 2, list("type" = "outline", "color" = "#ffffff63", "size" = 2))
 	new_silverscale.damage_resistance += 10
 
-/datum/species/lizard/silverscale/on_species_loss(mob/living/carbon/human/was_silverscale, datum/species/new_species, pref_load)
+/datum/species/unathi/silverscale/on_species_loss(mob/living/carbon/human/was_silverscale, datum/species/new_species, pref_load)
 	was_silverscale.dna.features[FEATURE_MUTANT_COLOR] = old_mutcolor
 	was_silverscale.remove_eye_color(EYE_COLOR_SPECIES_PRIORITY)
 	was_silverscale.remove_filter("silver_glint")
 	was_silverscale.damage_resistance -= 10
 	return ..()
+
+/datum/species/unathi/get_evil_laugh_sound(mob/living/carbon/human/user)
+	if(user.physique == FEMALE)
+		return pick(
+			'sound/mobs/humanoids/unathi/evil_laugh_female_1.ogg',
+			'sound/mobs/humanoids/unathi/evil_laugh_female_2.ogg',
+		)
+	return pick(
+		'sound/mobs/humanoids/unathi/evil_laugh_male_1.ogg',
+		'sound/mobs/humanoids/unathi/evil_laugh_male_2.ogg',
+	)

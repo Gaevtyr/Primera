@@ -36,12 +36,12 @@
 
 /proc/get_sierra_background_default(category, datum/species/species_type = /datum/species/human)
 	var/static/list/culture_defaults = list(
-		"human" = "tsf_solar", "felinid" = "felinid_community", "lizard" = "moges_upbringing",
+		"human" = "tsf_solar", "felinid" = "felinid_community", SPECIES_UNATHI = "moges_upbringing",
 		"skrell" = "skrell_imperial", "plasmaman" = "plasmaman_technocrat", "moth" = "nian_caravan",
 		"ethereal" = "ethereal_sprout", "tajaran" = "adomai_upbringing", "vulpkanin" = "altam_upbringing",
 	)
 	var/static/list/world_defaults = list(
-		"human" = "Earth", "lizard" = "Moges", "skrell" = "KverrBalakk", "plasmaman" = "Boron",
+		"human" = "Earth", SPECIES_UNATHI = "Moges", "skrell" = "KverrBalakk", "plasmaman" = "Boron",
 		"moth" = "Zuviyen", "ethereal" = "sprout", "tajaran" = "Adomai", "vulpkanin" = "Altam",
 	)
 	var/species_id = get_sierra_background_species(species_type)

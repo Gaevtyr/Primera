@@ -21,11 +21,11 @@
 	if (!(TRAIT_FIXED_MUTANT_COLORS in species.inherent_traits))
 		target.dna.features[FEATURE_MUTANT_COLOR] = value
 
-/datum/preference/color/mutant_color/is_valid(value)
+/datum/preference/color/mutant_color/is_valid(value, datum/preferences/preferences)
 	if (!..(value))
 		return FALSE
 
-	if (is_color_dark(value, 15))
+	if (is_color_dark(value, 15) && preferences?.read_preference(/datum/preference/choiced/species) != /datum/species/unathi)
 		return FALSE
 
 	return TRUE

@@ -16,7 +16,7 @@
 	TEST_ASSERT(length(initial_understood) == 1, \
 		"Dummy should only understand one language! Instead, it knew the following: [print_language_list(initial_understood)]")
 
-	dummy.set_species(/datum/species/lizard)
+	dummy.set_species(/datum/species/unathi)
 
 	TEST_ASSERT(length(holder.spoken_languages) == 2, \
 		"Dummy should speak two languages - Common and Draconic! Instead, it knew the following: [print_language_list(holder.spoken_languages)]")
@@ -40,7 +40,7 @@
 
 	var/datum/language_holder/holder = dummy.get_language_holder()
 
-	dummy.set_species(/datum/species/lizard/silverscale)
+	dummy.set_species(/datum/species/unathi/silverscale)
 
 	TEST_ASSERT(!dummy.has_language(/datum/language/common, SPOKEN_LANGUAGE), \
 		"Changing a mob's species from one which speaks common to one which does not should remove the language!")
@@ -61,7 +61,7 @@
 	var/mob/living/carbon/human/dummy = allocate(/mob/living/carbon/human/consistent)
 	dummy.grant_language(/datum/language/piratespeak, source = LANGUAGE_MIND)
 	dummy.grant_language(/datum/language/draconic, source = LANGUAGE_ATOM)
-	dummy.set_species(/datum/species/lizard)
+	dummy.set_species(/datum/species/unathi)
 
 	TEST_ASSERT(dummy.has_language(/datum/language/piratespeak, SPOKEN_LANGUAGE), \
 		"Dummy should still speak Pirate after changing species, as it's a mind language!")
@@ -86,7 +86,7 @@
 	dummy.mind_initialize()
 	dummy.grant_language(/datum/language/piratespeak, source = LANGUAGE_MIND)
 	dummy.grant_language(/datum/language/draconic, source = LANGUAGE_ATOM)
-	dummy.set_species(/datum/species/lizard/silverscale)
+	dummy.set_species(/datum/species/unathi/silverscale)
 
 	dummy.mind.transfer_to(transfer_target)
 
@@ -136,7 +136,7 @@
 	var/datum/mind/dummy_A_mind = dummy_A.mind
 	var/datum/mind/dummy_B_mind = dummy_B.mind
 
-	dummy_A.set_species(/datum/species/lizard)
+	dummy_A.set_species(/datum/species/unathi)
 	dummy_B.grant_language(/datum/language/piratespeak, source = LANGUAGE_MIND)
 
 	dummy_A_mind.transfer_to(dummy_B)
@@ -178,7 +178,7 @@
 
 	book.attack_self(dummy)
 	TEST_ASSERT_EQUAL(length(holder.spoken_languages), expected_amount, "Book of Babel failed to give all languages out!")
-	dummy.set_species(/datum/species/lizard)
+	dummy.set_species(/datum/species/unathi)
 	TEST_ASSERT_EQUAL(length(holder.spoken_languages), expected_amount, "Changing species after using the Book of Bable should not remove languages!")
 
 /// Helper proc to print a list of languages in a human readable format

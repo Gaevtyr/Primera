@@ -83,7 +83,7 @@
 	changesource_flags = MIRROR_BADMIN
 	plural_form = "Стоки"
 	id = "stok"
-	adult_form = /datum/species/lizard
+	adult_form = /datum/species/unathi
 	recycled_cube_type = /obj/item/food/monkeycube/stok
 	meat = /obj/item/food/meat/slab/human/mutant/lizard
 	knife_butcher_results = list(/obj/item/food/meat/slab/human/mutant/lizard = 5, /obj/item/stack/sheet/animalhide/carbon/monkey = 1)

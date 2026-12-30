@@ -54,7 +54,7 @@ const appearanceNames: Record<string, string> = {
   feature_mcolor: 'Основной цвет',
   feature_ethcolor: 'Цвет тела',
   feature_fish_tail_color: 'Цвет рыбьего хвоста',
-  feature_lizard_frills: 'Шейный воротник',
+  feature_unathi_frills: 'Отростки морды',
 };
 
 function AppearanceColorInput(props: {

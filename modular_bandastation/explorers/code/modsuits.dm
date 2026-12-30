@@ -74,13 +74,13 @@
 		// Both species fit the same chestplate, gauntlets and boots.
 		part.worn_icon_species[SPECIES_TAJARAN] = part.slot_flags == ITEM_SLOT_HEAD ? EXPEDITION_TAJARAN_WORN_ICON : EXPEDITION_VULPKANIN_WORN_ICON
 		part.worn_icon_species[SPECIES_MOTH] = EXPEDITION_MOTH_WORN_ICON
-		part.worn_icon_species[SPECIES_LIZARD] = EXPEDITION_LIZARD_WORN_ICON
+		part.worn_icon_species[SPECIES_UNATHI] = EXPEDITION_LIZARD_WORN_ICON
 		part.worn_icon_species[SPECIES_VOX] = EXPEDITION_VOX_WORN_ICON
 		part.worn_icon_species[SPECIES_RESOMI] = EXPEDITION_RESOMI_WORN_ICON
 		part.worn_icon_species[SPECIES_SKRELL] = EXPEDITION_SKRELL_WORN_ICON
 		if(part.slot_flags == ITEM_SLOT_FEET)
 			part.digitigrade_worn_icon_species = list(
-				SPECIES_LIZARD = 'modular_bandastation/explorers/icons/mod_worn_lizard_digitigrade.dmi',
+				SPECIES_UNATHI = 'modular_bandastation/explorers/icons/mod_worn_lizard_digitigrade.dmi',
 				SPECIES_VOX = EXPEDITION_VOX_WORN_ICON,
 			)
 
@@ -111,7 +111,7 @@
 
 /// A rigid tail cover hides the underlying organ, including its markings, in either seal state.
 /obj/item/bodypart/proc/wearing_expedition_tail_cover()
-	if(!(limb_id in list(SPECIES_LIZARD, SPECIES_VOX, SPECIES_RESOMI)))
+	if(!(limb_id in list(SPECIES_UNATHI, SPECIES_VOX, SPECIES_RESOMI)))
 		return FALSE
 	return !isnull(get_worn_expedition_part(src, ITEM_SLOT_OCLOTHING, /obj/item/clothing/suit/mod))
 
@@ -145,7 +145,7 @@
 /obj/item/bodypart/proc/wearing_expedition_helmet(species_id)
 	if(body_zone != BODY_ZONE_HEAD || (species_id && limb_id != species_id))
 		return FALSE
-	if(!(limb_id in list(SPECIES_VULPKANIN, SPECIES_TAJARAN, SPECIES_MOTH, SPECIES_LIZARD, SPECIES_VOX, SPECIES_RESOMI, SPECIES_SKRELL)))
+	if(!(limb_id in list(SPECIES_VULPKANIN, SPECIES_TAJARAN, SPECIES_MOTH, SPECIES_UNATHI, SPECIES_VOX, SPECIES_RESOMI, SPECIES_SKRELL)))
 		return FALSE
 	return !isnull(get_worn_expedition_part(src, ITEM_SLOT_HEAD, /obj/item/clothing/head/mod))
 

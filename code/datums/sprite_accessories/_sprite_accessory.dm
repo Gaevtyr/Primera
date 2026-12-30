@@ -23,6 +23,8 @@
 	var/icon_state
 	/// The preview name of the accessory.
 	var/name
+	/// Direction used by accessory previews that display the body from the front or back.
+	var/preview_direction = SOUTH
 	/// Determines if the accessory will be skipped or included in random hair generations.
 	var/gender = NEUTER
 	/// Something that can be worn by either gender, but looks different on each.

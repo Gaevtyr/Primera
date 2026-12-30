@@ -198,7 +198,7 @@
 /obj/structure/ash_walker_eggshell/Destroy()
 	if(!egg)
 		return ..()
-	var/mob/living/carbon/human/yolk = new(get_turf(src), /datum/species/lizard/ashwalker)
+	var/mob/living/carbon/human/yolk = new(get_turf(src), /datum/species/unathi/ashwalker)
 	yolk.fully_replace_character_name(null, yolk.generate_random_mob_name(TRUE))
 	yolk.underwear = "Nude"
 	yolk.equipOutfit(/datum/outfit/ashwalker)//this is an authentic mess we're making
@@ -213,7 +213,7 @@
 	prompt_name = "necropolis ash walker"
 	icon = 'icons/mob/simple/lavaland/lavaland_monsters.dmi'
 	icon_state = "large_egg"
-	mob_species = /datum/species/lizard/ashwalker
+	mob_species = /datum/species/unathi/ashwalker
 	outfit = /datum/outfit/ashwalker
 	move_resist = MOVE_FORCE_NORMAL
 	density = FALSE

@@ -106,7 +106,7 @@
 	var/mob/living/carbon/human/lizard = allocate(/mob/living/carbon/human/consistent)
 	lizard.dna.features[FEATURE_SPINES] = /datum/sprite_accessory/spines/short::name
 	lizard.dna.features[FEATURE_TAIL_LIZARD] = /datum/sprite_accessory/tails/lizard/mechanical::name
-	lizard.set_species(/datum/species/lizard)
+	lizard.set_species(/datum/species/unathi)
 	var/obj/item/organ/tail/tail = lizard.get_organ_slot(ORGAN_SLOT_EXTERNAL_TAIL)
 	TEST_ASSERT_NOTNULL(tail, "Lizard did not receive a tail.")
 	lizard.wag_tail()

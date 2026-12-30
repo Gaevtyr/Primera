@@ -239,7 +239,7 @@
 
 /datum/unit_test/speech_modifiers/Run()
 	talking_lizard = allocate(/mob/living/carbon/human/consistent)
-	talking_lizard.set_species(/datum/species/lizard)
+	talking_lizard.set_species(/datum/species/unathi)
 	var/hissed_quote = "SSShe isss ssso sssasssy"
 	var/unhissed_quote = "She is so sassy"
 
@@ -428,7 +428,7 @@
 	if(trim(relayed_messages[1]) != "Oink!")
 		TEST_FAIL("The mannequin must relay the mask's sound, never the original language fragment; received [relayed_messages[1]].")
 	mask.clothing_flags |= VOICEBOX_DISABLED
-	speaker.set_species(/datum/species/lizard)
+	speaker.set_species(/datum/species/unathi)
 	speaker.set_active_language(/datum/language/common)
 	relayed_messages.Cut()
 	speaker.say("She is so sassy ,o She is so sassy ,0 She is so sassy", ignore_spam = TRUE)
@@ -472,7 +472,7 @@
 	SStts.tts_enabled = FALSE
 	var/mob/living/carbon/human/speaker = allocate(/mob/living/carbon/human/consistent)
 	speaker.voice = null // Observe synthesis inputs without contacting an external voice service.
-	speaker.set_species(/datum/species/lizard)
+	speaker.set_species(/datum/species/unathi)
 	speaker.set_active_language(/datum/language/common)
 	var/mob/living/carbon/human/listener = allocate(/mob/living/carbon/human/consistent/tts_listener)
 	listener.grant_language(/datum/language/draconic)

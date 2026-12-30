@@ -191,7 +191,7 @@
 				FEATURE_LEGS = DIGITIGRADE_LEGS,
 			)
 			consumer.set_eye_color("#FEE5A3")
-			consumer.set_species(/datum/species/lizard)
+			consumer.set_species(/datum/species/unathi)
 			consumer.dna.add_mutation(/datum/mutation/firebreath, MUTATION_SOURCE_MUTATOR)
 			var/obj/item/organ/wings/dragon/wings = new()
 			wings.Insert(consumer)

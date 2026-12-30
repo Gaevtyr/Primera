@@ -1,0 +1,25 @@
+laugh_male_1.ogg
+Monkestation contributors (unmodified source):
+https://github.com/Monkestation/Monkestation2.0/blob/554f9c480fc7111c0f0f3ec8dc3df9ec9b756f4b/sound/mobs/humanoids/lizard/lizard_laugh.ogg
+
+laugh_female_1.ogg and evil_laugh_{male,female}_{1,2}.ogg
+Adaptations of the above Monkestation sound, using the following Primera and upstream recordings:
+- laugh_female_1.ogg: sound/mobs/humanoids/human/laugh/womanlaugh.ogg, modular_bandastation/emote_panel/audio/human/female/giggle_female_1.ogg
+- evil_laugh_male_1.ogg: modular_bandastation/emote_panel/audio/human/male/evil_laugh_male_1.ogg
+- evil_laugh_male_2.ogg: modular_bandastation/emote_panel/audio/human/male/evil_laugh_male_2.ogg
+- evil_laugh_female_1.ogg: modular_bandastation/emote_panel/audio/human/female/evil_laugh_female_2.ogg
+- evil_laugh_female_2.ogg: modular_bandastation/emote_panel/audio/human/female/evil_laugh_female_1.ogg
+Source revision: https://github.com/SpaceStation220/Primera/tree/77342328312ce41c88df8a793c650f7a74c383d4
+Adaptations use timing changes, dynamic pitch, spectral cross-synthesis, filtering and breath synthesis.
+
+License: CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+
+unathitalk.mp3, unathitalk2.mp3, unathitalk4.mp3
+Paradise SS220 speech sounds (gain adjusted without re-encoding, CC BY-SA 3.0):
+https://github.com/ss220-space/Paradise/blob/b3b59ff2f7de355abdb6caf87af94462e21490bb/sound/voice/unathitalk.mp3
+https://github.com/ss220-space/Paradise/blob/b3b59ff2f7de355abdb6caf87af94462e21490bb/sound/voice/unathitalk2.mp3
+https://github.com/ss220-space/Paradise/blob/b3b59ff2f7de355abdb6caf87af94462e21490bb/sound/voice/unathitalk4.mp3
+
+Loudness adjustments for Primera (CC BY-SA 3.0)
+The evil laughs above and Paradise SS220 screams, roars, threats, rumbles, hiss and tail strikes were level-matched by category. Tail strike peaks were limited. Regular laughs and sneezes are unchanged.
+Paradise SS220 contributors and original source links: ../../../../modular_bandastation/species/UNATHI.md

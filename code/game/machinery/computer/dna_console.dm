@@ -460,7 +460,7 @@
 		/datum/preference/choiced/facial_hair_gradient = subject_head?.get_hair_gradient_style(GRADIENT_FACIAL_HAIR_KEY),
 		/datum/preference/color/mutant_color = (TRAIT_FIXED_MUTANT_COLORS in subject.dna.species.inherent_traits) ? null : subject.dna.features[FEATURE_MUTANT_COLOR],
 		/datum/preference/color/fish_tail_color = subject.dna.features[FEATURE_TAIL_FISH_COLOR],
-		/datum/preference/choiced/lizard_legs = subject.dna.features[FEATURE_LEGS],
+		/datum/preference/choiced/unathi_legs = subject.dna.features[FEATURE_LEGS],
 	)
 	if(current_values[/datum/preference/choiced/hair_gradient] != SPRITE_ACCESSORY_NONE)
 		current_values[/datum/preference/color/hair_gradient] = subject_head?.get_hair_gradient_color(GRADIENT_HAIR_KEY)
@@ -613,7 +613,7 @@
 /obj/machinery/computer/dna_console/proc/genotype_species_name(datum/species/species)
 	var/static/list/local_names = list(
 		SPECIES_HUMAN = "Человек",
-		SPECIES_LIZARD = "Унати",
+		SPECIES_UNATHI = "Унати",
 		SPECIES_MOTH = "Ниан",
 		SPECIES_ETHEREAL = "Эфириал",
 		SPECIES_PLASMAMAN = "Плазмамен",

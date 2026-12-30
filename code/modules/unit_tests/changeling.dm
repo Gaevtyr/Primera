@@ -57,7 +57,7 @@
 
 	if(both_species)
 		var/prior_species = victim.dna.species.type
-		victim.set_species(/datum/species/lizard)
+		victim.set_species(/datum/species/unathi)
 		final_icon.Insert(getFlatIcon(victim, no_anim = TRUE), dir = EAST, frame = last_frame)
 		victim.set_species(prior_species)
 
@@ -84,7 +84,7 @@
 	ling.dna.features[FEATURE_LEGS] = DIGITIGRADE_LEGS
 	ling.set_eye_color(COLOR_WHITE)
 	ling.dna.update_ui_block(/datum/dna_block/identity/eye_colors)
-	ling.set_species(/datum/species/lizard)
+	ling.set_species(/datum/species/unathi)
 
 	ling.real_name = ling_name
 	ling.dna.real_name = ling_name

@@ -195,9 +195,9 @@
 #define SPECIES_SPIRIT "spirit"
 #define SPECIES_LUMINESCENT "luminescent"
 #define SPECIES_STARGAZER "stargazer"
-#define SPECIES_LIZARD "lizard"
-#define SPECIES_LIZARD_ASH "ashwalker"
-#define SPECIES_LIZARD_SILVER "silverscale"
+#define SPECIES_UNATHI "unathi"
+#define SPECIES_UNATHI_ASH "ashwalker"
+#define SPECIES_UNATHI_SILVER "silverscale"
 #define SPECIES_NIGHTMARE "nightmare"
 #define SPECIES_MONKEY "monkey"
 #define SPECIES_WORME "worme"
@@ -879,6 +879,8 @@ GLOBAL_ALIST_INIT(human_heights_to_offsets, alist(
 #define SHOES_LAYER 16
 /// Gloves layer
 #define GLOVES_LAYER 17
+	/// Markings on the hands stay below gloves and above the hand sprites.
+	#define HAND_MARKINGS_LAYER 17.4
 	/// Layer for bodyparts that should appear above every other bodypart - Currently only used for hands
 	#define BODYPARTS_HIGH_LAYER 17.5
 /// ID card layer

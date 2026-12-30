@@ -111,6 +111,16 @@
 #define FEATURE_TAJARAN_TAIL_MARKINGS_COLOR "tajaran_tail_markings_color"
 #define FEATURE_TAJARAN_FACIAL_HAIR_COLOR "tajaran_facial_hair_color"
 
+#define FEATURE_UNATHI_CREST "unathi_crest"
+#define FEATURE_UNATHI_MARKINGS "unathi_markings"
+#define FEATURE_UNATHI_HORNS_COLOR "unathi_horns_color"
+#define FEATURE_UNATHI_FRILLS_COLOR "unathi_frills_color"
+#define FEATURE_UNATHI_BODY_COLOR "unathi_body_color"
+#define FEATURE_UNATHI_MARKINGS_COLOR "unathi_markings_color"
+#define FEATURE_UNATHI_CREST_COLOR "unathi_crest_color"
+#define FEATURE_UNATHI_CREST_DETAIL_COLOR "unathi_crest_detail_color"
+#define FEATURE_UNATHI_FACIAL_DETAIL_COLOR "unathi_facial_detail_color"
+
 #define FEATURE_SKRELL_HEAD_TENTACLE "skrell_head_tentacle"
 #define FEATURE_SKRELL_HEAD_TENTACLE_ORNAMENT "skrell_tentacle_ornament"
 #define FEATURE_SKRELL_CLOTH_WRAP "skrell_cloth_wrap"

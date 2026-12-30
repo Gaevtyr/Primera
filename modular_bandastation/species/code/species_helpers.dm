@@ -48,8 +48,5 @@
 		return pick(HUMAN_EVIL_LAUGH_SOUNDS_FEMALE)
 	return pick(HUMAN_EVIL_LAUGH_SOUNDS_MALE)
 
-/datum/species/lizard/get_evil_laugh_sound(mob/living/carbon/human/user)
-	return 'sound/mobs/humanoids/lizard/lizard_laugh1.ogg'
-
 /datum/species/moth/get_evil_laugh_sound(mob/living/carbon/human/user)
 	return 'sound/mobs/humanoids/moth/moth_laugh1.ogg'

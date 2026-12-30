@@ -2,7 +2,7 @@
 
 /obj/item/bodypart/head/lizard
 	icon_greyscale = 'icons/mob/human/species/lizard/bodyparts.dmi'
-	limb_id = SPECIES_LIZARD
+	limb_id = SPECIES_UNATHI
 	is_dimorphic = FALSE
 	head_flags = HEAD_LIPS|HEAD_EYESPRITES|HEAD_EYECOLOR|HEAD_EYEHOLES|HEAD_DEBRAIN
 	// lizardshave many teeth
@@ -11,7 +11,7 @@
 
 /obj/item/bodypart/chest/lizard
 	icon_greyscale = 'icons/mob/human/species/lizard/bodyparts.dmi'
-	limb_id = SPECIES_LIZARD
+	limb_id = SPECIES_UNATHI
 	is_dimorphic = TRUE
 	wing_types = list(/obj/item/organ/wings/dragon)
 	zombie_color = LIZARD_ZOMBIE_COLOR
@@ -21,7 +21,7 @@
 
 /obj/item/bodypart/arm/left/lizard
 	icon_greyscale = 'icons/mob/human/species/lizard/bodyparts.dmi'
-	limb_id = SPECIES_LIZARD
+	limb_id = SPECIES_UNATHI
 	unarmed_attack_verbs = list("slash", "scratch", "claw")
 	unarmed_attack_verbs = list("slashed", "scratched", "clawed")
 	grappled_attack_verb = "lacerate"
@@ -33,7 +33,7 @@
 
 /obj/item/bodypart/arm/right/lizard
 	icon_greyscale = 'icons/mob/human/species/lizard/bodyparts.dmi'
-	limb_id = SPECIES_LIZARD
+	limb_id = SPECIES_UNATHI
 	unarmed_attack_verbs = list("slash", "scratch", "claw")
 	unarmed_attack_verbs = list("slashed", "scratched", "clawed")
 	grappled_attack_verb = "lacerate"
@@ -51,18 +51,18 @@
 
 /obj/item/bodypart/leg/left/lizard
 	icon_greyscale = 'icons/mob/human/species/lizard/bodyparts.dmi'
-	limb_id = SPECIES_LIZARD
+	limb_id = SPECIES_UNATHI
 	zombie_color = LIZARD_ZOMBIE_COLOR
 
 /obj/item/bodypart/leg/right/lizard
 	icon_greyscale = 'icons/mob/human/species/lizard/bodyparts.dmi'
-	limb_id = SPECIES_LIZARD
+	limb_id = SPECIES_UNATHI
 	zombie_color = LIZARD_ZOMBIE_COLOR
 
 /obj/item/bodypart/leg/left/digitigrade
 	icon_greyscale = 'icons/mob/human/species/lizard/bodyparts.dmi'
 	limb_id = BODYPART_ID_DIGITIGRADE
-	species_id = SPECIES_LIZARD
+	species_id = SPECIES_UNATHI
 	bodyshape = BODYSHAPE_HUMANOID
 	footprint_sprite = FOOTPRINT_SPRITE_CLAWS
 	footstep_type = FOOTSTEP_MOB_CLAW
@@ -70,12 +70,12 @@
 
 /obj/item/bodypart/leg/left/digitigrade/Initialize(mapload)
 	. = ..()
-	AddComponent(/datum/component/digitigrade_limb, SPECIES_LIZARD, initial(limb_id))
+	AddComponent(/datum/component/digitigrade_limb, SPECIES_UNATHI, initial(limb_id))
 
 /obj/item/bodypart/leg/right/digitigrade
 	icon_greyscale = 'icons/mob/human/species/lizard/bodyparts.dmi'
 	limb_id = BODYPART_ID_DIGITIGRADE
-	species_id = SPECIES_LIZARD
+	species_id = SPECIES_UNATHI
 	bodyshape = BODYSHAPE_HUMANOID
 	footprint_sprite = FOOTPRINT_SPRITE_CLAWS
 	footstep_type = FOOTSTEP_MOB_CLAW
@@ -83,6 +83,6 @@
 
 /obj/item/bodypart/leg/right/digitigrade/Initialize(mapload)
 	. = ..()
-	AddComponent(/datum/component/digitigrade_limb, SPECIES_LIZARD, initial(limb_id))
+	AddComponent(/datum/component/digitigrade_limb, SPECIES_UNATHI, initial(limb_id))
 
 #undef LIZARD_ZOMBIE_COLOR

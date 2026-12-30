@@ -140,7 +140,7 @@
 	name = "Tiziran Spring"
 	shelter_id = "fishing_tizira"
 	mappath = "_maps/templates/fishing_tizira.dmm"
-	description = "A spring from which you can fish several fish native to the lizardfolk's native planet, Tizira."
+	description = "A spring from which you can fish several fish native to the unathi's native planet, Tizira."
 	radial_icon = "planet"
 
 /datum/map_template/shelter/fishing/hot_spring

@@ -242,8 +242,8 @@
 	default_appearance = "Xeno Queen"
 
 /obj/item/organ/tail/lizard
-	name = "lizard tail"
-	desc = "A severed lizard tail. Somewhere, no doubt, a lizard hater is very pleased with themselves."
+	name = "unathi tail"
+	desc = "A severed unathi tail. Somewhere, no doubt, an unathi hater is very pleased with themselves."
 
 	bodypart_overlay = /datum/bodypart_overlay/mutant/tail/lizard
 
@@ -258,7 +258,7 @@
 
 /obj/item/organ/tail/lizard/fake
 	name = "fabricated lizard tail"
-	desc = "A fabricated severed lizard tail. This one's made of synthflesh. Probably not usable for lizard wine."
+	desc = "A fabricated severed unathi tail. This one's made of synthflesh. Probably not usable for lizard wine."
 
 /// Markings and spines follow the same installed tail through restyling and DNA changes.
 /datum/bodypart_overlay/mutant/tail_detail

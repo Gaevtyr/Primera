@@ -302,7 +302,7 @@
 
 /obj/item/clothing/gloves/kaza_ruk/sec//more obviously named, given to sec
 	name = "kaza ruk gloves"
-	desc = "These gloves seem to guide you through a non-lizardperson friendly variant of the Tiziran martial art, Kaza Ruk. \
+	desc = "These gloves seem to guide you through a non-unathi friendly variant of the Tiziran martial art, Kaza Ruk. \
 		You're not entirely sure how they do that. Probably nanites."
 	icon_state = "fightgloves"
 	greyscale_colors = "#c41e0d"
@@ -317,7 +317,7 @@
 
 /obj/item/clothing/gloves/kaza_ruk/combatglovesplus
 	name = "combat gloves plus"
-	desc = "These tactical gloves are fireproof and electrically insulated. These gloves seem to guide you through a non-lizardperson friendly variant of the Tiziran martial art, Kaza Ruk."
+	desc = "These tactical gloves are fireproof and electrically insulated. These gloves seem to guide you through a non-unathi friendly variant of the Tiziran martial art, Kaza Ruk."
 	icon_state = "black"
 	greyscale_colors = "#2f2e31"
 	siemens_coefficient = 0

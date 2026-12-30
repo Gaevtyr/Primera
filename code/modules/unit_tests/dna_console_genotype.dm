@@ -7,7 +7,7 @@
 	var/list/configured = CONFIG_GET(keyed_list/roundstart_races)
 	original_roundstart_races = GLOB.roundstart_races
 	GLOB.roundstart_races = list(
-		SPECIES_HUMAN, SPECIES_LIZARD, SPECIES_MOTH, SPECIES_PLASMAMAN, SPECIES_VOX,
+		SPECIES_HUMAN, SPECIES_UNATHI, SPECIES_MOTH, SPECIES_PLASMAMAN, SPECIES_VOX,
 		SPECIES_FELINE, SPECIES_IPC, SPECIES_ANDROID, SPECIES_DRASK, SPECIES_RESOMI,
 	)
 	added_races = GLOB.roundstart_races - configured
@@ -93,7 +93,7 @@
 	var/base_time = scanner.get_transformation_duration()
 	scanner.precision_coeff++
 	TEST_ASSERT(scanner.get_transformation_duration() < base_time, "An upgraded part must shorten the cycle.")
-	start["species"] = SPECIES_LIZARD
+	start["species"] = SPECIES_UNATHI
 	TEST_ASSERT(console.ui_act("start_transformation", start, editor), "The scanner must accept a standard target.")
 	TEST_ASSERT(scanner.locked, "The cycle must lock the door.")
 	TEST_ASSERT(!console.ui_act("toggle_lock", list(), editor), "Ordinary controls cannot bypass the lock.")
@@ -102,16 +102,16 @@
 	TEST_ASSERT(!scanner.locked && !scanner.transformation_target, "Power loss must release the lock and cancel the cycle.")
 	TEST_ASSERT_EQUAL(patient.dna.species.type, /datum/species/human, "An interrupted change must not complete.")
 	TEST_ASSERT_EQUAL(patient.get_organ_slot(ORGAN_SLOT_BRAIN), brain, "Partial conversion must spare the brain.")
-	var/datum/species/lizard = GLOB.species_prototypes[/datum/species/lizard]
+	var/datum/species/unathi = GLOB.species_prototypes[/datum/species/unathi]
 	var/changed_limbs = 0
 	for(var/zone in GLOB.limb_zones)
-		if(patient.get_bodypart(zone).type == lizard.bodypart_overrides[zone])
+		if(patient.get_bodypart(zone).type == unathi.bodypart_overrides[zone])
 			changed_limbs++
 	TEST_ASSERT(changed_limbs > 0 && changed_limbs < 4, "The patient must have limbs of both species.")
 	var/changed_organs = 0
 	for(var/slot in list(ORGAN_SLOT_EYES, ORGAN_SLOT_LIVER, ORGAN_SLOT_TONGUE))
 		var/obj/item/organ/organ = patient.get_organ_slot(slot)
-		if(organ?.type == lizard.get_mutant_organ_type_for_slot(slot))
+		if(organ?.type == unathi.get_mutant_organ_type_for_slot(slot))
 			changed_organs++
 	TEST_ASSERT(changed_organs > 0 && changed_organs < 3, "The patient must have internal organs of both species.")
 	scanner.set_is_operational(TRUE)

@@ -101,7 +101,7 @@ Unlike normal organs, we're actually inside a persons limbs at all times
 ///The horns of a lizard!
 /obj/item/organ/horns
 	name = "horns"
-	desc = "Why do lizards even have horns? Well, this one obviously doesn't."
+	desc = "Why do unathi even have horns? Well, this one obviously doesn't."
 	icon_state = "horns"
 
 	zone = BODY_ZONE_HEAD
@@ -120,12 +120,18 @@ Unlike normal organs, we're actually inside a persons limbs at all times
 		EXTERNAL_ADJACENT = BODY_ADJ_LAYER,
 		)
 	feature_key = FEATURE_HORNS
+	color_source = ORGAN_COLOR_OVERRIDE
 	dyable = TRUE
 	draw_on_husks = HUSK_OVERLAY_NORMAL
 	offset_location = UPPER_BODY
 
+/datum/bodypart_overlay/mutant/horns/override_color(obj/item/bodypart/bodypart_owner)
+	if(bodypart_owner.owner?.dna?.species?.type == /datum/species/unathi)
+		return bodypart_owner.owner.dna.features[FEATURE_UNATHI_HORNS_COLOR] || bodypart_owner.draw_color
+	return bodypart_owner.draw_color
+
 /datum/bodypart_overlay/mutant/horns/can_draw_on_bodypart(obj/item/bodypart/bodypart_owner, mob/living/carbon/owner)
-	return ..() && !(bodypart_owner.owner?.obscured_slots & HIDEHAIR) && !bodypart_owner.wearing_expedition_helmet(SPECIES_LIZARD)
+	return ..() && !(bodypart_owner.owner?.obscured_slots & HIDEHAIR) && !bodypart_owner.wearing_expedition_helmet(SPECIES_UNATHI)
 
 ///The frills of a lizard (like weird fin ears)
 /obj/item/organ/frills
@@ -149,19 +155,41 @@ Unlike normal organs, we're actually inside a persons limbs at all times
 		EXTERNAL_ADJACENT = BODY_ADJ_LAYER,
 		)
 	feature_key = FEATURE_FRILLS
+	/// Webbing follows the installed frills, including on a detached head.
+	var/webbing_color
 	offset_location = UPPER_BODY
 	color_source = ORGAN_COLOR_OVERRIDE
 
 /datum/bodypart_overlay/mutant/frills/can_draw_on_bodypart(obj/item/bodypart/bodypart_owner, mob/living/carbon/owner)
-	return ..() && !(bodypart_owner.owner?.obscured_slots & HIDEHAIR) && !bodypart_owner.wearing_expedition_helmet(SPECIES_LIZARD)
+	return ..() && sprite_datum && sprite_datum.icon_state != SPRITE_ACCESSORY_NONE && !(bodypart_owner.owner?.obscured_slots & HIDEHAIR) && !bodypart_owner.wearing_expedition_helmet(SPECIES_UNATHI)
 
 /datum/bodypart_overlay/mutant/frills/override_color(obj/item/bodypart/bodypart_owner)
+	webbing_color = null
 	if(bodypart_owner.owner?.get_organ_by_type(/obj/item/organ/tail/fish/cerulean)) //if we are fish frills
 		return bodypart_owner.owner.dna.features[FEATURE_TAIL_FISH_COLOR]
+	if(bodypart_owner.owner?.dna?.species?.type == /datum/species/unathi)
+		webbing_color = bodypart_owner.owner.dna.features[FEATURE_UNATHI_FACIAL_DETAIL_COLOR]
+		return bodypart_owner.owner.dna.features[FEATURE_UNATHI_FRILLS_COLOR] || bodypart_owner.draw_color
 	return bodypart_owner.draw_color
+
+/datum/bodypart_overlay/mutant/frills/get_overlay(obj/item/bodypart/limb, layer_index, layer_real)
+	if(!sprite_datum || !icon_exists(sprite_datum.icon, build_icon_state(layer_index, limb)))
+		return list()
+	// The Paradise front mask is webbing, which stays under headgear with the base.
+	if(layer_index == EXTERNAL_FRONT && sprite_datum.icon == 'icons/mob/human/species/unathi/facial.dmi')
+		layer_real = -BODY_ADJ_LAYER
+	return ..(limb, layer_index, layer_real)
+
+/datum/bodypart_overlay/mutant/frills/color_image(image/overlay, obj/item/bodypart/limb, layer_index)
+	..()
+	if(layer_index == EXTERNAL_FRONT && webbing_color)
+		overlay.color = dye_color || webbing_color
 
 /datum/bodypart_overlay/mutant/frills/icon_render_key(obj/item/bodypart/limb)
 	. = ..()
+	// An unused or fully dyed detail must not create another cache entry.
+	if(!dye_color && webbing_color && icon_exists(sprite_datum.icon, build_icon_state(EXTERNAL_FRONT, limb)))
+		. += webbing_color
 	if(LAZYLEN(limb?.owner?.hair_masks))
 		. += jointext(limb.owner.hair_masks, ",")
 
@@ -175,7 +203,7 @@ Unlike normal organs, we're actually inside a persons limbs at all times
 	var/static/list/cached_frill_icons
 	var/icon/cached_icon = LAZYACCESS(cached_frill_icons, frill_cache_key)
 	if(isnull(cached_icon))
-		cached_icon = icon(sprite_datum.icon, build_icon_state(layer_index, limb))
+		cached_icon = icon(sprite_datum.icon, icon_state_to_use)
 		for(var/datum/hair_mask/mask as anything in hair_masks_to_use)
 			cached_icon.Blend(icon(mask::icon, mask::icon_state), ICON_ADD)
 		LAZYSET(cached_frill_icons, frill_cache_key, cached_icon)
@@ -187,7 +215,7 @@ Unlike normal organs, we're actually inside a persons limbs at all times
 
 ///Guess what part of the lizard this is?
 /obj/item/organ/snout
-	name = "lizard snout"
+	name = "unathi snout"
 	desc = "Take a closer look at that snout!"
 	icon_state = "snout"
 
@@ -228,7 +256,7 @@ Unlike normal organs, we're actually inside a persons limbs at all times
 	offset_location = UPPER_BODY
 
 /datum/bodypart_overlay/mutant/snout/can_draw_on_bodypart(obj/item/bodypart/bodypart_owner, mob/living/carbon/owner)
-	return ..() && !(bodypart_owner.owner?.obscured_slots & HIDESNOUT) && !bodypart_owner.wearing_expedition_helmet(SPECIES_LIZARD)
+	return ..() && !(bodypart_owner.owner?.obscured_slots & HIDESNOUT) && !bodypart_owner.wearing_expedition_helmet(SPECIES_UNATHI)
 
 ///A moth's antennae
 /obj/item/organ/antennae

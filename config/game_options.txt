@@ -417,7 +417,7 @@ ROUNDSTART_RACES human
 
 ## Races that are strictly worse than humans that could probably be turned on without balance concerns
 ROUNDSTART_RACES felinid
-ROUNDSTART_RACES lizard
+ROUNDSTART_RACES unathi
 ROUNDSTART_RACES skrell
 #ROUNDSTART_RACES fly
 ROUNDSTART_RACES plasmaman
@@ -462,7 +462,7 @@ MORGUE_CADAVER_OTHER_SPECIES_PROBABILITY 50
 ## Set MORGUE_CADAVER_OTHER_SPECIES_PROBABILITY to determine the chances between being a human and this specific species.
 ## Only used if MORGUE_CADAVER_DISABLE_NONHUMANS is commented out
 ## Prob = 100 means all corpses will be this race.
-#MORGUE_CADAVER_OVERRIDE_SPECIES lizard
+#MORGUE_CADAVER_OVERRIDE_SPECIES unathi
 
 
 ##Overflow job. Default is assistant.

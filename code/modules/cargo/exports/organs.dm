@@ -50,7 +50,7 @@
 
 /datum/export/organ/lizard_tail
 	cost = CARGO_CRATE_VALUE * 1.25
-	unit_name = "lizard tail"
+	unit_name = "unathi tail"
 	export_types = list(/obj/item/organ/tail/lizard)
 
 /datum/export/organ/cat_tail

@@ -519,7 +519,7 @@
 
 /obj/item/toy/plush/lizard_plushie
 	name = "lizard plushie"
-	desc = "An adorable stuffed toy that resembles a lizardperson."
+	desc = "An adorable stuffed toy that resembles an unathi."
 	icon_state = "map_plushie_lizard"
 	greyscale_config = /datum/greyscale_config/plush_lizard
 	attack_verb_continuous = list("claws", "hisses", "tail slaps")
@@ -542,14 +542,14 @@
 
 // Preset lizard plushie that uses the original lizard plush green. (Or close to it)
 /obj/item/toy/plush/lizard_plushie/green
-	desc = "An adorable stuffed toy that resembles a green lizardperson. This one fills you with nostalgia and soul."
+	desc = "An adorable stuffed toy that resembles a green unathi. This one fills you with nostalgia and soul."
 	icon = 'icons/map_icons/items/_item.dmi'
 	icon_state = "/obj/item/toy/plush/lizard_plushie/green"
 	post_init_icon_state = "map_plushie_lizard"
 	greyscale_colors = "#66ff33#000000"
 
 /obj/item/toy/plush/lizard_plushie/greyscale
-	desc = "An adorable stuffed toy that resembles a lizardperson. This one has been custom made."
+	desc = "An adorable stuffed toy that resembles an unathi. This one has been custom made."
 	icon = 'icons/map_icons/items/_item.dmi'
 	icon_state = "/obj/item/toy/plush/lizard_plushie/greyscale"
 	post_init_icon_state = "map_plushie_lizard"
@@ -558,7 +558,7 @@
 
 /obj/item/toy/plush/lizard_plushie/space
 	name = "space lizard plushie"
-	desc = "An adorable stuffed toy that resembles a very determined spacefaring lizardperson. To infinity and beyond, little guy."
+	desc = "An adorable stuffed toy that resembles a very determined spacefaring unathi. To infinity and beyond, little guy."
 	icon_state = "map_plushie_spacelizard"
 	greyscale_config = /datum/greyscale_config/plush_spacelizard
 	// space lizards can't hit people with their tail, it's stuck in their suit
@@ -566,7 +566,7 @@
 	attack_verb_simple = list("claw", "hiss", "bop")
 
 /obj/item/toy/plush/lizard_plushie/space/green
-	desc = "An adorable stuffed toy that resembles a very determined spacefaring green lizardperson. To infinity and beyond, little guy. This one fills you with nostalgia and soul."
+	desc = "An adorable stuffed toy that resembles a very determined spacefaring green unathi. To infinity and beyond, little guy. This one fills you with nostalgia and soul."
 	icon = 'icons/map_icons/items/_item.dmi'
 	icon_state = "/obj/item/toy/plush/lizard_plushie/space/green"
 	post_init_icon_state = "map_plushie_spacelizard"

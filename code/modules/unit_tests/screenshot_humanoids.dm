@@ -12,10 +12,10 @@
 	lizard.dna.features[FEATURE_HORNS] = "Simple"
 	lizard.dna.features[FEATURE_FRILLS] = "Aquatic"
 	lizard.dna.features[FEATURE_LEGS] = "Normal Legs"
-	lizard.set_species(/datum/species/lizard)
+	lizard.set_species(/datum/species/unathi)
 	lizard.equipOutfit(/datum/outfit/job/engineer)
-	test_screenshot("[/datum/species/lizard]", get_flat_icon_for_all_directions(lizard))
-	testable_species -= /datum/species/lizard
+	test_screenshot("[/datum/species/unathi]", get_flat_icon_for_all_directions(lizard))
+	testable_species -= /datum/species/unathi
 
 	// Test humans as naked so we can catch issues with bodypart layering
 	var/mob/living/carbon/human/human = allocate(/mob/living/carbon/human/dummy/consistent)

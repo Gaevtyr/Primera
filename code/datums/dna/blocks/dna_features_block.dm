@@ -334,3 +334,37 @@
 		target.dna.features[FEATURE_MUTANT_COLOR] = get_drask_tone_color(tones[tone_index])
 
 // BANDASTATION ADD END - Species
+
+/datum/dna_block/feature/accessory/unathi_crest
+	feature_key = FEATURE_UNATHI_CREST
+
+/datum/dna_block/feature/accessory/unathi_markings
+	feature_key = FEATURE_UNATHI_MARKINGS
+
+/datum/dna_block/feature/unathi_horns_color
+	parent_type = /datum/dna_block/feature/mutant_color
+	feature_key = FEATURE_UNATHI_HORNS_COLOR
+
+/datum/dna_block/feature/unathi_frills_color
+	parent_type = /datum/dna_block/feature/mutant_color
+	feature_key = FEATURE_UNATHI_FRILLS_COLOR
+
+/datum/dna_block/feature/unathi_body_color
+	parent_type = /datum/dna_block/feature/mutant_color
+	feature_key = FEATURE_UNATHI_BODY_COLOR
+
+/datum/dna_block/feature/unathi_markings_color
+	parent_type = /datum/dna_block/feature/mutant_color
+	feature_key = FEATURE_UNATHI_MARKINGS_COLOR
+
+/datum/dna_block/feature/unathi_crest_color
+	parent_type = /datum/dna_block/feature/mutant_color
+	feature_key = FEATURE_UNATHI_CREST_COLOR
+
+/datum/dna_block/feature/unathi_crest_detail_color
+	parent_type = /datum/dna_block/feature/mutant_color
+	feature_key = FEATURE_UNATHI_CREST_DETAIL_COLOR
+
+/datum/dna_block/feature/unathi_facial_detail_color
+	parent_type = /datum/dna_block/feature/mutant_color
+	feature_key = FEATURE_UNATHI_FACIAL_DETAIL_COLOR

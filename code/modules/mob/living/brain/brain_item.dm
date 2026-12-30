@@ -599,7 +599,7 @@
 	return ..()
 
 /obj/item/organ/brain/lizard
-	name = "lizard brain"
+	name = "unathi brain"
 	desc = "This juicy piece of meat has a oversized brain stem and cerebellum, with not much of a limbic system to speak of at all. You would expect its owner to be pretty cold blooded."
 	variant_traits_added = list(TRAIT_TACKLING_TAILED_DEFENDER)
 

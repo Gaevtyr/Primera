@@ -77,7 +77,7 @@ export const feature_monkey_tail: FeatureChoiced = {
   },
 };
 
-export const feature_lizard_legs: FeatureChoiced = {
+export const feature_unathi_legs: FeatureChoiced = {
   name: 'Ноги',
   component: (
     props: FeatureValueProps<string, string, FeatureChoicedServerData>,
@@ -86,7 +86,7 @@ export const feature_lizard_legs: FeatureChoiced = {
   },
 };
 
-export const feature_lizard_spines: FeatureChoiced = {
+export const feature_unathi_spines: FeatureChoiced = {
   name: 'Шипы',
   component: (
     props: FeatureValueProps<string, string, FeatureChoicedServerData>,
@@ -95,13 +95,48 @@ export const feature_lizard_spines: FeatureChoiced = {
   },
 };
 
-export const feature_lizard_tail: FeatureChoiced = {
+export const feature_unathi_tail: FeatureChoiced = {
   name: 'Хвост',
   component: (
     props: FeatureValueProps<string, string, FeatureChoicedServerData>,
   ) => {
     return <FeatureDropdownInput buttons {...props} />;
   },
+};
+
+export const unathi_crest_color: Feature<string> = {
+  name: 'Отростки головы - цвет',
+  component: FeatureColorInput,
+};
+
+export const unathi_markings_color: Feature<string> = {
+  name: 'Метки на голове - цвет',
+  component: FeatureColorInput,
+};
+
+export const unathi_body_color: Feature<string> = {
+  name: 'Метки на теле - цвет',
+  component: FeatureColorInput,
+};
+
+export const unathi_horns_color: Feature<string> = {
+  name: 'Рога - цвет',
+  component: FeatureColorInput,
+};
+
+export const unathi_frills_color: Feature<string> = {
+  name: 'Отростки морды - цвет',
+  component: FeatureColorInput,
+};
+
+export const unathi_crest_detail_color: Feature<string> = {
+  name: 'Перепонки головы или бусины - цвет',
+  component: FeatureColorInput,
+};
+
+export const unathi_facial_detail_color: Feature<string> = {
+  name: 'Перепонки морды - цвет',
+  component: FeatureColorInput,
 };
 
 export const feature_mcolor: Feature<string> = {

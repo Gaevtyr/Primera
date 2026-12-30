@@ -83,3 +83,59 @@
 /datum/sprite_accessory/moth_markings/dipped
 	name = "Dipped"
 	icon_state = "dipped"
+
+/datum/sprite_accessory/unathi_markings
+	icon = 'icons/mob/human/species/unathi/markings.dmi'
+
+/datum/sprite_accessory/unathi_markings/tigerhead
+	name = "Tiger Head"
+	icon_state = "tigerhead"
+
+/datum/sprite_accessory/unathi_markings/tigerface
+	name = "Tiger Head and Face"
+	icon_state = "tigerface"
+
+/datum/sprite_accessory/unathi_markings/snoutround
+	name = "Snout"
+	icon_state = "snoutround"
+
+/datum/sprite_accessory/unathi_markings/lowersnout
+	name = "Lower Snout"
+	icon_state = "lowersnout"
+
+/datum/sprite_accessory/unathi_markings/bandedface
+	name = "Banded Head"
+	icon_state = "bandedface"
+
+/datum/sprite_accessory/unathi_markings/facenarrow
+	name = "Narrow Snout"
+	icon_state = "facenarrow"
+
+/datum/sprite_accessory/unathi_markings/pointsface
+	name = "Points Head"
+	icon_state = "pointsface"
+
+/datum/sprite_accessory/lizard_markings/unathi_stripe
+	name = "Unathi Stripe"
+	icon = 'icons/mob/human/species/unathi/body.dmi'
+	icon_state = "unathi_stripe"
+	gender_specific = TRUE
+	preview_direction = NORTH
+
+/datum/sprite_accessory/lizard_markings/unathi_belly
+	name = "Unathi Belly"
+	icon = 'icons/mob/human/species/unathi/body.dmi'
+	icon_state = "unathi_belly"
+	gender_specific = TRUE
+
+/datum/sprite_accessory/lizard_markings/unathi_points
+	name = "Unathi Points"
+	icon = 'icons/mob/human/species/unathi/body.dmi'
+	icon_state = "unathi_points"
+	gender_specific = TRUE
+
+/datum/sprite_accessory/lizard_markings/unathi_banded
+	name = "Unathi Banded"
+	icon = 'icons/mob/human/species/unathi/body.dmi'
+	icon_state = "unathi_banded"
+	gender_specific = TRUE

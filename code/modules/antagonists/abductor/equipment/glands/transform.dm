@@ -11,5 +11,5 @@
 /obj/item/organ/heart/gland/transform/activate()
 	to_chat(owner, span_notice("You feel unlike yourself."))
 	randomize_human(owner)
-	var/species = pick(list(/datum/species/human, /datum/species/lizard, /datum/species/moth, /datum/species/fly))
+	var/species = pick(list(/datum/species/human, /datum/species/unathi, /datum/species/moth, /datum/species/fly))
 	owner.set_species(species)

@@ -845,7 +845,7 @@
 	var/visor_state = "[skin]-helmet-visor"
 	var/visor_icon = worn_icon
 	var/head_species = wearer?.get_bodypart(BODY_ZONE_HEAD)?.limb_id
-	if(istype(theme, /datum/mod_theme/expedition) || (head_species in list(SPECIES_RESOMI, SPECIES_VULPKANIN, SPECIES_TAJARAN, SPECIES_MOTH, SPECIES_LIZARD)))
+	if(istype(theme, /datum/mod_theme/expedition) || (head_species in list(SPECIES_RESOMI, SPECIES_VULPKANIN, SPECIES_TAJARAN, SPECIES_MOTH, SPECIES_UNATHI)))
 		var/obj/item/helmet = get_part_from_slot(ITEM_SLOT_HEAD)
 		visor_icon = helmet?.get_species_worn_icon(head_species, visor_state, ITEM_SLOT_HEAD) || worn_icon
 	return mutable_appearance(visor_icon, visor_state, layer = standing.layer + 0.1)

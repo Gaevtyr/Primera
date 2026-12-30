@@ -88,6 +88,8 @@ SUBSYSTEM_DEF(accessories) // just 'accessories' for brevity
 	feature_list[FEATURE_SPINES] = INIT_OPTIONAL_ACCESSORY(/datum/sprite_accessory/spines)
 	feature_list[FEATURE_TAILSPINES] = INIT_OPTIONAL_ACCESSORY(/datum/sprite_accessory/tail_spines)
 	feature_list[FEATURE_TAIL_LIZARD] = INIT_ACCESSORY(/datum/sprite_accessory/tails/lizard)
+	feature_list[FEATURE_UNATHI_CREST] = INIT_OPTIONAL_ACCESSORY(/datum/sprite_accessory/unathi_crest)
+	feature_list[FEATURE_UNATHI_MARKINGS] = INIT_OPTIONAL_ACCESSORY(/datum/sprite_accessory/unathi_markings)
 	// moths
 	feature_list[FEATURE_MOTH_WINGS] = INIT_ACCESSORY(/datum/sprite_accessory/moth_wings)
 	feature_list[FEATURE_MOTH_ANTENNAE] = INIT_ACCESSORY(/datum/sprite_accessory/moth_antennae)

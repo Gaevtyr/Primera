@@ -318,13 +318,13 @@
 
 /datum/cardboard_cutout/ash_walker
 	name = "Ash Walker"
-	applied_name = "lizard"
+	applied_name = "unathi"
 	applied_desc = "A cardboard cutout of an ash walker."
-	species = /datum/species/lizard/ashwalker
+	species = /datum/species/unathi/ashwalker
 	outfit = /datum/outfit/ashwalker/spear
 
 /datum/cardboard_cutout/ash_walker/get_name()
-	return generate_random_name_species_based(species_type = /datum/species/lizard)
+	return generate_random_name_species_based(species_type = /datum/species/unathi)
 
 /datum/cardboard_cutout/death_squad
 	name = "Deathsquad Officer"

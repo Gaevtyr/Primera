@@ -87,7 +87,8 @@
 	name = "extended [initial(language.name)] manual"
 
 /obj/item/language_manual/roundstart_species/draconic
-	name = "Draconic manual"
+	name = "учебник синта'унати"
+	language = /datum/language/draconic
 
 /obj/item/language_manual/piratespeak
 	name = "\improper Captain Pete's Guide to Pirate Lingo"

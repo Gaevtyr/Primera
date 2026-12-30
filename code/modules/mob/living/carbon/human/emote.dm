@@ -85,6 +85,9 @@
 	vary = FALSE
 
 /datum/emote/living/carbon/human/screech/get_sound(mob/living/carbon/human/user)
+	. = ..()
+	if(.)
+		return
 	var/datum/emote/scream_emote = GLOB.emote_list[/datum/emote/living/scream::key][1]
 	return scream_emote.get_sound(user)
 
@@ -356,3 +359,78 @@
 	. = ..()
 	var/datum/status_effect/grouped/bodypart_effect/ethereal_glow/glow = user.has_status_effect(/datum/status_effect/grouped/bodypart_effect/ethereal_glow)
 	glow.start_flicker()
+
+/// Paradise SS220 Unathi emotes.
+/datum/emote/living/carbon/human/unathi
+	abstract_type = /datum/emote/living/carbon/human/unathi
+	emote_type = EMOTE_AUDIBLE
+	affected_by_pitch = FALSE
+
+/datum/emote/living/carbon/human/unathi/can_run_emote(mob/user, status_check = TRUE, intentional = FALSE, params)
+	// An exact species check excludes lizard subtypes such as ash walkers.
+	var/mob/living/carbon/human/human = user
+	if(!istype(human) || human.dna?.species?.type != /datum/species/unathi)
+		return FALSE
+	return ..()
+
+/datum/emote/living/carbon/human/unathi/hiss
+	name = "Шипеть (унати)"
+	key = "hiss_u"
+	key_third_person = "hisses_u"
+	message = "шипит!"
+	message_param = "шипит на %t!"
+	message_mime = "тихо шипит!"
+	audible_description = "шипение"
+	sound = 'sound/mobs/humanoids/unathi/unathihiss.ogg'
+
+/datum/emote/living/carbon/human/unathi/threat
+	name = "Угрожать (унати)"
+	key = "threat"
+	key_third_person = "threatens"
+	message = "угрожающе рычит!"
+	message_param = "угрожающе рычит на %t!"
+	message_mime = "угрожающе раскрывает пасть!"
+	audible_description = "угрожающее рычание"
+	sounds_by_mobtype = list(/mob/living/carbon/human = list(
+		'sound/mobs/humanoids/unathi/threat.ogg',
+		'sound/mobs/humanoids/unathi/threat2.ogg',
+	))
+
+/datum/emote/living/carbon/human/unathi/rumble
+	name = "Урчать (унати)"
+	key = "rumble"
+	key_third_person = "rumbles"
+	message = "урчит."
+	message_param = "урчит, глядя на %t."
+	message_mime = "тихо урчит."
+	audible_description = "урчание"
+	sounds_by_mobtype = list(/mob/living/carbon/human = list(
+		'sound/mobs/humanoids/unathi/rumble.ogg',
+		'sound/mobs/humanoids/unathi/rumble2.ogg',
+	))
+
+/datum/emote/living/carbon/human/unathi/whip
+	name = "Ударить хвостом (унати)"
+	key = "whip"
+	key_third_person = "whips"
+	message = "ударяет хвостом."
+	message_param = "ударяет хвостом, грозно глядя на %t."
+	message_mime = "взмахивает хвостом и бесшумно опускает его на пол."
+	audible_description = "удар хвостом"
+	vocal = FALSE
+	sound = 'sound/mobs/humanoids/unathi/whip_short.ogg'
+
+/datum/emote/living/carbon/human/unathi/whip/can_run_emote(mob/user, status_check = TRUE, intentional = FALSE, params)
+	if(!..())
+		return FALSE
+	var/obj/item/organ/tail/tail = user.get_organ_slot(ORGAN_SLOT_EXTERNAL_TAIL)
+	var/datum/bodypart_overlay/mutant/tail/overlay = tail?.bodypart_overlay
+	return overlay?.sprite_datum && overlay.sprite_datum.icon_state != SPRITE_ACCESSORY_NONE
+
+/datum/emote/living/carbon/human/unathi/whip/long
+	name = "Хлестать хвостом (унати)"
+	key = "whip_l"
+	key_third_person = "whips_l"
+	message = "хлещет хвостом."
+	message_param = "хлещет хвостом, грозно глядя на %t."
+	sound = 'sound/mobs/humanoids/unathi/whip.ogg'

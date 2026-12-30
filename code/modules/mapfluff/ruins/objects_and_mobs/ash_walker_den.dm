@@ -92,7 +92,7 @@
 
 /obj/structure/lavaland/ash_walker/proc/remake_walker(mob/living/carbon/oldmob)
 	var/mob/living/carbon/human/newwalker = new /mob/living/carbon/human(get_step(loc, pick(GLOB.alldirs)))
-	newwalker.set_species(/datum/species/lizard/ashwalker)
+	newwalker.set_species(/datum/species/unathi/ashwalker)
 	newwalker.real_name = oldmob.real_name
 	newwalker.undershirt = "Nude"
 	newwalker.underwear = "Nude"

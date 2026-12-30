@@ -29,7 +29,7 @@
 	// - Persist loss of limbs
 
 	// Set up a species to pass over
-	var/datum/species/lizard/changed_species = new()
+	var/datum/species/unathi/changed_species = new()
 	// But make sure the lizard's mutant organs are "normal"
 	changed_species.mutantheart = dummy.dna.species.mutantheart
 	changed_species.mutantappendix = dummy.dna.species.mutantappendix
@@ -38,7 +38,7 @@
 
 	// Now make them a lizard
 	dummy.set_species(changed_species)
-	TEST_ASSERT(istype(dummy.dna.species, /datum/species/lizard), "Dummy didn't transform into a lizard when testing species organ changes.")
+	TEST_ASSERT(istype(dummy.dna.species, /datum/species/unathi), "Dummy didn't transform into a lizard when testing species organ changes.")
 
 	// Grab the lizard's appendix for comparison later
 	// They should've been given a new one, but our damage should also have transferred over

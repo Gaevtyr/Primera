@@ -50,12 +50,12 @@
 	content = list("There is a log of archived footage from the test period, you pull up the last logged entries.<BR>\
 	<B>03:32 AM</B> - An older human wearing a red-white labcoat paces back and forth in the lab, staring at a half drawn rune in the containment zone. He soon leaves, muttering to himself.<BR>\
 	<B>03:38 AM</B> - The camera pans to see the rune spark to life, sickly green light ignites the lab for a moment, and then shuts down.<BR>\
-	<B>08:29 AM</B> - The doors to the lab opens, the red-labcoat from earlier, and another doctorly looking man enter, they're deep in conversation. A third, younger human in an orange labcoat enters, and the discussion stops. The researchers mill about, soon joined by another human, and a lizardperson.<BR>\
+	<B>08:29 AM</B> - The doors to the lab opens, the red-labcoat from earlier, and another doctorly looking man enter, they're deep in conversation. A third, younger human in an orange labcoat enters, and the discussion stops. The researchers mill about, soon joined by another human, and an unathi.<BR>\
 	<B>9:03 AM</B> - An emaciated and masked man is brought into the center of the lab onto the rune. His restraints are removed, and he goes to the rune, drawing at it with a glowing finger.<BR>\
 	<B>9:04 AM</B> - The man in orange enters the cell, to the visible shock of the research team. He injects the emaciated man with a syringe.<BR>\
 	<B>9:05 AM</B> - All hell breaks loose, the man in orange is dead on the spot, torn into shreds by whips of eldritch flame. Rust creeps across the lab, and skittering creatures drag the red-labcoat off camera.<BR>\
 	<B>9:06 AM</B> - A security guard enters and draws their weapon, but the ground under their feet erupts into flames. From off-camera, a beast of arms tears at the doctorly man.<BR>\
-	<B>9:07 AM</B> - The remaining scientist grabs the cowering lizardperson, and the two leave the lab. The emaciated man seems to be in pain as camera-distoring energy racks their body. An explosion is heard, and the camera goes dark.<BR>\
+	<B>9:07 AM</B> - The remaining scientist grabs the cowering unathi, and the two leave the lab. The emaciated man seems to be in pain as camera-distoring energy racks their body. An explosion is heard, and the camera goes dark.<BR>\
 	<B>END OF AVAILABLE FOOTAGE</B>")
 
 /obj/machinery/computer/terminal/dangerous_research/greyham_report

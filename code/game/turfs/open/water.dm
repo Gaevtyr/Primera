@@ -200,7 +200,7 @@
 	return TRUE
 
 /turf/open/water/beach/tizira
-	desc = "Shallow water. It somehow reminds you of lizardfolk."
+	desc = "Shallow water. It somehow reminds you of unathi."
 	icon_state = "tizira_water"
 	base_icon_state = "tizira_water"
 	baseturfs = /turf/open/water/beach/tizira

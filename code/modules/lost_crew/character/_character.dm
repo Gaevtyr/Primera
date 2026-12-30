@@ -11,7 +11,7 @@
 /datum/corpse_character/mostly_roundstart
 	var/list/possible_species = list(
 		/datum/species/human = 10,
-		/datum/species/lizard = 2,
+		/datum/species/unathi = 2,
 		/datum/species/ethereal = 1,
 		/datum/species/moth = 1,
 		)

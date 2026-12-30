@@ -38,12 +38,12 @@
 	if(ispath(outfit, /datum/outfit/consumed_miner))
 		return pick_weight(list(
 			/datum/species/human = 70,
-			/datum/species/lizard = 26,
+			/datum/species/unathi = 26,
 			/datum/species/fly = 2,
 			/datum/species/plasmaman = 2,
 		))
 	if(ispath(outfit, /datum/outfit/consumed_ashwalker))
-		return /datum/species/lizard/ashwalker
+		return /datum/species/unathi/ashwalker
 	if(ispath(outfit, /datum/outfit/consumed_golem))
 		return /datum/species/golem
 	if(ispath(outfit, /datum/outfit/consumed_shadowperson))
@@ -176,7 +176,7 @@
 			uniform = /obj/item/clothing/under/plasmaman
 			belt = /obj/item/tank/internals/plasmaman/belt
 			head = /obj/item/clothing/head/helmet/space/plasmaman
-		if(new_species_type == /datum/species/lizard)
+		if(new_species_type == /datum/species/unathi)
 			shoes = null //digitigrade says no
 	if(regular_uniform)
 		uniform = /obj/item/clothing/under/rank/cargo/miner/lavaland

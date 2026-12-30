@@ -785,9 +785,9 @@
 
 /datum/outfit/deathmatch_loadout/lizardkind
 	name = "Deathmatch: Lizard Species"
-	display_name = "Lizardfolk"
+	display_name = "Unathi"
 	desc = "They may be heavily discriminated against, they may be most often seen doing menial activities, but at least they, uh, uhh..."
-	species_override = /datum/species/lizard
+	species_override = /datum/species/unathi
 
 	head = /obj/item/clothing/head/soft/purple
 	id_trim = /datum/id_trim/job/janitor
