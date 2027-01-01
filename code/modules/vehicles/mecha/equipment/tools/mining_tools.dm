@@ -155,9 +155,9 @@
 	return ..()
 
 /obj/item/mecha_parts/mecha_equipment/drill/get_equip_cooldown(atom/target)
-	if (isturf(target))
-		return equip_cooldown * 0.1
-	return equip_cooldown
+	. = ..()
+	if(isturf(target))
+		. *= 0.1
 
 /turf/proc/drill_act(obj/item/mecha_parts/mecha_equipment/drill/drill, mob/user)
 	return
@@ -252,7 +252,7 @@
 		qdel(src)
 	if(scanning_time > world.time)
 		return
-	if(!chassis || !ismecha(loc))
+	if(!chassis || !ismecha(loc) || is_broken())
 		return
 	if(!LAZYLEN(chassis.occupants))
 		return

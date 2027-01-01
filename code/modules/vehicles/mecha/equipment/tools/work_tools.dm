@@ -144,12 +144,14 @@
 	name = "\improper KILL CLAMP"
 	desc = "They won't know what clamped them! This time for real!"
 	killer_clamp = TRUE
+	takes_module_damage = FALSE
 
 /obj/item/mecha_parts/mecha_equipment/hydraulic_clamp/kill/fake//harmless fake for pranks
 	desc = "They won't know what clamped them!"
 	energy_drain = 0
 	clamp_damage = 0
 	killer_clamp = FALSE
+	takes_module_damage = TRUE
 
 /obj/item/mecha_parts/mecha_equipment/extinguisher
 	name = "exosuit extinguisher"
@@ -391,6 +393,9 @@
 	newmech.strafe = markone.strafe
 	//Integ set to the same percentage integ as the old mecha, rounded to be whole number
 	newmech.update_integrity(round((markone.get_integrity() / markone.max_integrity) * newmech.get_integrity()))
+	for(var/zone in newmech.part_integrity)
+		if(zone in markone.part_integrity)
+			newmech.part_integrity[zone] = markone.part_integrity[zone]
 	if(markone.name != initial(markone.name))
 		newmech.name = markone.name
 	markone.wreckage = FALSE

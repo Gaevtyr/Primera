@@ -11,12 +11,11 @@ import {
   Section,
   Stack,
 } from 'tgui-core/components';
-import { useSharedState } from '../../backend';
 import { formatPower } from 'tgui-core/format';
 import { toFixed } from 'tgui-core/math';
 import { classes } from 'tgui-core/react';
-
-import { useBackend } from '../../backend';
+import { useBackend, useSharedState } from '../../backend';
+import { integrityColor } from './DamageMap';
 import type { MainData, MechModule } from './data';
 
 const moduleSlotIcon = (param) => {
@@ -62,33 +61,28 @@ export const ModulesPane = (props) => {
   const { modules, selected_module_index, weapons_safety } = data;
   return (
     <Section
-      title= {
-        showModuleList ? "Equipment" :
-        <Icon name="screwdriver-wrench" />}
+      title={showModuleList ? 'Equipment' : <Icon name="screwdriver-wrench" />}
       fill
       style={{ overflowY: 'auto' }}
       buttons={
         <>
-        <Button
-          icon={!weapons_safety ? 'triangle-exclamation' : 'helmet-safety'}
-          color={!weapons_safety ? 'red' : 'default'}
-          onClick={() => act('toggle_safety')}
-          content={ showModuleList ? <> {
-            !weapons_safety
-              ? 'Safety Protocols Disabled'
-              : 'Safety Protocols Enabled'
-          }
-              </> :
-           null
-          }
-        />
-        <Button
-          icon={showModuleList ? 'arrow-left' : 'arrow-right'}
-          content={ showModuleList ?
-            'Minimize' : 'Max'
-          }
-          onClick={() => setShowModuleList(!showModuleList)}
-        />
+          <Button
+            icon={!weapons_safety ? 'triangle-exclamation' : 'helmet-safety'}
+            color={!weapons_safety ? 'red' : 'default'}
+            onClick={() => act('toggle_safety')}
+            content={
+              showModuleList
+                ? weapons_safety
+                  ? 'Safety Protocols Enabled'
+                  : 'Safety Protocols Disabled'
+                : null
+            }
+          />
+          <Button
+            icon={showModuleList ? 'arrow-left' : 'arrow-right'}
+            content={showModuleList ? 'Minimize' : 'Max'}
+            onClick={() => setShowModuleList(!showModuleList)}
+          />
         </>
       }
     >
@@ -113,7 +107,7 @@ export const ModulesPane = (props) => {
                       name={moduleSlotIcon(module.slot)}
                     />
                   </Stack.Item>
-                  {showModuleList?
+                  {showModuleList ? (
                     <Stack.Item
                       lineHeight="32px"
                       style={{
@@ -124,9 +118,7 @@ export const ModulesPane = (props) => {
                     >
                       {`${moduleSlotLabel(module.slot)} Slot`}
                     </Stack.Item>
-                    :
-                    null
-                  }
+                  ) : null}
                 </Stack>
               </Button>
             ) : (
@@ -136,7 +128,26 @@ export const ModulesPane = (props) => {
                 pr="8px"
                 fluid
                 key={i}
-                selected={i === selected_module_index}
+                selected={
+                  i === selected_module_index &&
+                  !module.broken &&
+                  !module.mount_disabled
+                }
+                color={
+                  module.broken
+                    ? 'bad'
+                    : module.mount_disabled ||
+                        (module.integrity != null && module.integrity < 1)
+                      ? 'average'
+                      : undefined
+                }
+                tooltip={
+                  module.mount_disabled
+                    ? 'Требуется ремонт руки'
+                    : module.broken
+                      ? 'Отказ модуля'
+                      : module.name
+                }
                 onClick={() =>
                   act('select_module', {
                     index: i,
@@ -149,7 +160,7 @@ export const ModulesPane = (props) => {
                       className={classes(['mecha_equipment32x32', module.icon])}
                     />
                   </Stack.Item>
-                  {showModuleList?
+                  {showModuleList ? (
                     <Stack.Item
                       lineHeight="32px"
                       style={{
@@ -160,18 +171,18 @@ export const ModulesPane = (props) => {
                     >
                       {module.name}
                     </Stack.Item>
-                    :
-                    null
-                  }
+                  ) : null}
                 </Stack>
               </Button>
             ),
           )}
         </Stack.Item>
         <Stack.Item grow pl={1}>
-          {selected_module_index !== null && modules[selected_module_index] && showModuleList && (
-            <ModuleDetails module={modules[selected_module_index]} />
-          )}
+          {selected_module_index !== null &&
+            modules[selected_module_index] &&
+            showModuleList && (
+              <ModuleDetails module={modules[selected_module_index]} />
+            )}
         </Stack.Item>
       </Stack>
     </Section>
@@ -180,7 +191,21 @@ export const ModulesPane = (props) => {
 
 export const ModuleDetails = (props) => {
   const { act, data } = useBackend<MainData>();
-  const { slot, name, desc, icon, detachable, ref, snowflake } = props.module;
+  const {
+    slot,
+    name,
+    desc,
+    detachable,
+    ref,
+    snowflake,
+    integrity,
+    broken,
+    mount_disabled,
+  } = props.module;
+  const offline = !!(broken || mount_disabled);
+  // Keep patient ejection available, including when the arm has failed.
+  const showControls =
+    !offline || snowflake?.snowflake_id === MECHA_SNOWFLAKE_ID_SLEEPER;
   return (
     <Box>
       <Section>
@@ -211,25 +236,62 @@ export const ModuleDetails = (props) => {
               )}
             </Stack>
           </Stack.Item>
+          {offline && (
+            <Stack.Item>
+              <NoticeBox danger>
+                {!!mount_disabled && (
+                  <Box>
+                    {slot === 'mecha_l_arm' ? 'Левая' : 'Правая'} рука
+                    отключена. Нажмите на руку на схеме для ремонта.
+                  </Box>
+                )}
+                {!!broken && <Box>Отказ модуля</Box>}
+              </NoticeBox>
+            </Stack.Item>
+          )}
+          {integrity != null && integrity < 1 && (
+            <Stack.Item>
+              <Stack align="center">
+                <Stack.Item grow>
+                  <ProgressBar
+                    value={integrity}
+                    color={integrityColor(100 * integrity)}
+                  />
+                </Stack.Item>
+                <Stack.Item>
+                  <Button
+                    icon="wrench"
+                    disabled={!data.isoperator}
+                    tooltip="Ремонт модуля"
+                    onClick={() =>
+                      act('equip_act', { ref, gear_action: 'repair' })
+                    }
+                  />
+                </Stack.Item>
+              </Stack>
+            </Stack.Item>
+          )}
           <Stack.Item>{desc}</Stack.Item>
         </Stack>
       </Section>
-      <Section>
-        {snowflake && snowflake.snowflake_id === MECHA_SNOWFLAKE_ID_EJECTOR ? (
-          <SnowflakeCargo module={props.module} />
-        ) : snowflake &&
-          snowflake.snowflake_id === MECHA_SNOWFLAKE_ID_AIR_TANK ? (
-          <SnowflakeAirTank module={props.module} />
-        ) : snowflake &&
-          snowflake.snowflake_id === MECHA_SNOWFLAKE_ID_OREBOX_MANAGER ? (
-          <SnowflakeOrebox module={props.module} />
-        ) : (
-          <LabeledList>
-            <ModuleDetailsBasic module={props.module} />
-            {!!snowflake && <ModuleDetailsExtra module={props.module} />}
-          </LabeledList>
-        )}
-      </Section>
+      {showControls && (
+        <Section>
+          {snowflake?.snowflake_id === MECHA_SNOWFLAKE_ID_EJECTOR ? (
+            <SnowflakeCargo module={props.module} />
+          ) : snowflake &&
+            snowflake.snowflake_id === MECHA_SNOWFLAKE_ID_AIR_TANK ? (
+            <SnowflakeAirTank module={props.module} />
+          ) : snowflake &&
+            snowflake.snowflake_id === MECHA_SNOWFLAKE_ID_OREBOX_MANAGER ? (
+            <SnowflakeOrebox module={props.module} />
+          ) : (
+            <LabeledList>
+              <ModuleDetailsBasic module={props.module} />
+              {!!snowflake && <ModuleDetailsExtra module={props.module} />}
+            </LabeledList>
+          )}
+        </Section>
+      )}
     </Box>
   );
 };
@@ -240,7 +302,6 @@ const ModuleDetailsBasic = (props) => {
   const {
     ref,
     slot,
-    integrity,
     can_be_toggled,
     can_be_triggered,
     active,
@@ -250,32 +311,6 @@ const ModuleDetailsBasic = (props) => {
   } = props.module;
   return (
     <>
-      {integrity < 1 && (
-        <LabeledList.Item
-          label="Integrity"
-          buttons={
-            <Button
-              content="Repair"
-              icon="wrench"
-              onClick={() =>
-                act('equip_act', {
-                  ref: ref,
-                  gear_action: 'repair',
-                })
-              }
-            />
-          }
-        >
-          <ProgressBar
-            ranges={{
-              good: [0.75, Infinity],
-              average: [0.25, 0.75],
-              bad: [-Infinity, 0.25],
-            }}
-            value={integrity}
-          />
-        </LabeledList.Item>
-      )}
       {!weapons_safety && ['mecha_l_arm', 'mecha_r_arm'].includes(slot) && (
         <LabeledList.Item label="Safety" color="red">
           <NoticeBox danger>SAFETY OFF</NoticeBox>
@@ -501,7 +536,9 @@ const SnowflakeSleeper = (props) => {
         ))}
       </LabeledList.Item>
       <LabeledList.Item label="Reagent Injection">
-        {injectible_reagents
+        {injectible_reagents &&
+        !props.module.broken &&
+        !props.module.mount_disabled
           ? injectible_reagents.map((reagent) => (
               <LabeledList.Item
                 className="candystripe"
@@ -703,7 +740,7 @@ const SnowflakeRadio = (props) => {
 const SnowflakeAirTank = (props) => {
   const { act, data } = useBackend<MainData>();
   const { cabin_sealed, one_atmosphere } = data;
-  const { ref, integrity, active } = props.module;
+  const { ref, active } = props.module;
   const {
     auto_pressurize_on_seal,
     port_connected,
@@ -720,34 +757,6 @@ const SnowflakeAirTank = (props) => {
   } = props.module.snowflake;
   return (
     <Box>
-      <LabeledList>
-        {integrity < 1 && (
-          <LabeledList.Item
-            label="Integrity"
-            buttons={
-              <Button
-                content="Repair"
-                icon="wrench"
-                onClick={() =>
-                  act('equip_act', {
-                    ref: ref,
-                    gear_action: 'repair',
-                  })
-                }
-              />
-            }
-          >
-            <ProgressBar
-              ranges={{
-                good: [0.75, Infinity],
-                average: [0.25, 0.75],
-                bad: [-Infinity, 0.25],
-              }}
-              value={integrity}
-            />
-          </LabeledList.Item>
-        )}
-      </LabeledList>
       <Section
         title="Tank"
         buttons={

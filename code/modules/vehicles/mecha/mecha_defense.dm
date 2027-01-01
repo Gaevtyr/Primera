@@ -13,32 +13,9 @@
  * where they target the "dangerous" modules
  */
 
-/// tries to damage mech equipment depending on damage and where is being targeted
-/obj/vehicle/sealed/mecha/proc/try_damage_component(damage, def_zone)
-	if(damage < component_damage_threshold)
-		return
-	var/obj/item/mecha_parts/mecha_equipment/gear
-	switch(def_zone)
-		if(BODY_ZONE_L_ARM)
-			gear = equip_by_category[MECHA_L_ARM]
-		if(BODY_ZONE_R_ARM)
-			gear = equip_by_category[MECHA_R_ARM]
-	if(!gear)
-		return
-	var/component_health = gear.get_integrity()
-	// always leave at least 1 health
-	var/damage_to_deal = min(component_health - 1, damage)
-	if(damage_to_deal <= 0)
-		return
-
-	gear.take_damage(damage_to_deal)
-	if(gear.get_integrity() <= 1)
-		to_chat(occupants, "[icon2html(src, occupants)][span_danger("[gear] is critically damaged!")]")
-		playsound(src, gear.destroy_sound, 50)
-
 /obj/vehicle/sealed/mecha/take_damage(damage_amount, damage_type = BRUTE, damage_flag = "", sound_effect = TRUE, attack_dir, armour_penetration = 0)
 	var/damage_taken = ..()
-	if(damage_taken <= 0 || atom_integrity < 0)
+	if(damage_taken <= 0 || QDELETED(src))
 		return damage_taken
 
 	diag_hud_set_mechhealth()
@@ -130,16 +107,13 @@
 	return hitmob.projectile_hit(hitting_projectile, def_zone, piercing_hit) //If we've passed any of the above conditions, the pilot can be hit
 
 /obj/vehicle/sealed/mecha/bullet_act(obj/projectile/hitting_projectile, def_zone, piercing_hit, blocked = null)
+	var/previous_integrity = get_integrity()
 	. = ..()
+	if(QDELETED(src))
+		return
 	log_message("Hit by projectile. Type: [hitting_projectile]([hitting_projectile.damage_type]).", LOG_MECHA, color="red")
-	// yes we *have* to run the armor calc proc here I love tg projectile code too
-	try_damage_component(run_atom_armor(
-		damage_amount = hitting_projectile.damage,
-		damage_type = hitting_projectile.damage_type,
-		damage_flag = hitting_projectile.armor_flag,
-		attack_dir = REVERSE_DIR(hitting_projectile.dir),
-		armour_penetration = hitting_projectile.armour_penetration,
-	), def_zone)
+	if(. == BULLET_ACT_HIT)
+		try_damage_component(previous_integrity - get_integrity(), def_zone)
 
 /obj/vehicle/sealed/mecha/ex_act(severity, target)
 	log_message("Affected by explosion of severity: [severity].", LOG_MECHA, color="red")
@@ -443,6 +417,19 @@
 	if(DOING_INTERACTION(user, src))
 		balloon_alert(user, "you're already repairing this!")
 		return
+	var/zone = part_zone(user.zone_selected)
+	if((mecha_flags & PANEL_OPEN) && (zone in part_integrity) && part_integrity[zone] < 100)
+		if(!W.tool_start_check(user, amount = 1, heat_required = HIGH_TEMPERATURE_REQUIRED))
+			return
+		balloon_alert(user, "ремонт узла...")
+		while(part_integrity[zone] < 100)
+			if(!W.use_tool(src, user, 1 SECONDS, amount = 1, volume = 50))
+				return
+			if(QDELETED(src) || !(mecha_flags & PANEL_OPEN) || user.combat_mode || part_zone(user.zone_selected) != zone)
+				return
+			repair_part(zone)
+		balloon_alert(user, "узел восстановлен")
+		return
 	if(atom_integrity >= max_integrity)
 		balloon_alert(user, "it's not damaged!")
 		return
@@ -466,6 +453,11 @@
 
 /obj/vehicle/sealed/mecha/proc/full_repair(charge_cell)
 	repair_damage(max_integrity)
+	for(var/zone in part_integrity)
+		part_integrity[zone] = 100
+	for(var/obj/item/mecha_parts/mecha_equipment/module in flat_equipment)
+		if(module.takes_module_damage)
+			module.repair_damage(module.max_integrity)
 	if(cell && charge_cell)
 		cell.charge = cell.maxcharge
 		diag_hud_set_mechcell()

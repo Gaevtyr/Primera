@@ -35,6 +35,9 @@
 /obj/vehicle/sealed/mecha/ui_static_data(mob/user)
 	var/list/data = list()
 	data["ui_theme"] = ui_theme
+	// Use the current chassis without equipment overlays. Always face the pilot's right towards screen left.
+	data["chassis_model"] = base_icon_state
+	data["chassis_sprite"] = icon2base64(icon(icon, icon_state, SOUTH, 1))
 	//same thresholds as in air alarm
 	data["cabin_pressure_warning_min"]  = WARNING_LOW_PRESSURE
 	data["cabin_pressure_hazard_min"]  = HAZARD_LOW_PRESSURE
@@ -85,6 +88,15 @@
 	data["power_max"] = cell?.maxcharge
 	data["mecha_flags"] = mecha_flags
 	data["internal_damage"] = internal_damage
+	var/list/parts = list()
+	for(var/zone in part_integrity)
+		parts += list(list(
+			"zone" = zone,
+			"name" = part_name(zone),
+			"integrity" = part_integrity[zone],
+			"severity" = part_severity(zone),
+		))
+	data["parts"] = parts
 
 	data["can_use_overclock"] = can_use_overclock
 	data["overclock_safety_available"] = overclock_safety_available
@@ -134,12 +146,14 @@
 						"name" = module.name,
 						"desc" = module.desc,
 						"detachable" = module.detachable,
-						"integrity" = (module.get_integrity()/module.max_integrity),
+						"integrity" = module.takes_module_damage ? (module.get_integrity() / module.max_integrity) : null,
+						"broken" = module.is_broken(),
+						"mount_disabled" = module.mount_severity() == 2,
 						"can_be_toggled" = module.can_be_toggled,
 						"can_be_triggered" = module.can_be_triggered,
 						"active" = module.active,
 						"active_label" = module.active_label,
-						"equip_cooldown" = module.equip_cooldown && DisplayTimeText(module.equip_cooldown),
+						"equip_cooldown" = module.equip_cooldown && DisplayTimeText(module.get_equip_cooldown()),
 						"energy_per_use" = module.energy_drain,
 						"snowflake" = module.get_snowflake_data(),
 						"ref" = REF(module),
@@ -220,6 +234,8 @@
 			toggle_overclock()
 		if("toggle_overclock_safety")
 			overclock_safety = !overclock_safety
+		if("repair_part")
+			return repair_part_from_cabin(usr, params["zone"])
 		if("repair_int_damage")
 			try_repair_int_damage(usr, params["flag"])
 			return FALSE

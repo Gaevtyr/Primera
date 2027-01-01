@@ -200,6 +200,9 @@
 	if(!chassis || !(owner in chassis.occupants) || !equipment)
 		return
 
+	if(equipment.is_inoperable())
+		chassis.balloon_alert(owner, "модуль неисправен!")
+		return
 	equipment.set_active(!equipment.active)
 	equipment.handle_ui_act(action = "toggle")
 	chassis.balloon_alert(owner, "[equipment.name] [equipment.active ? "on" : "off"]!")
@@ -275,7 +278,7 @@
 	SHOULD_CALL_PARENT(FALSE) //We are snowflaked from parent
 	if(!chassis || !(owner in chassis.occupants) || !equipment)
 		return
-	if(!istype(equipment, /obj/item/mecha_parts/mecha_equipment/extinguisher))
+	if(!istype(equipment, /obj/item/mecha_parts/mecha_equipment/extinguisher) || equipment.is_inoperable())
 		return
 
 	var/obj/item/mecha_parts/mecha_equipment/extinguisher/extinguisher = equipment

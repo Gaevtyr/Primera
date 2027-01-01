@@ -109,3 +109,114 @@
 				to_chat(occupants, "[icon2html(src, occupants)][span_boldnotice("Internal capacitor has been reset successfully.")]")
 	internal_damage &= ~int_dam_flag
 	diag_hud_set_mechstat()
+
+/// Remaining structural health, in percent. Equipment keeps its own integrity when moved between mounts.
+/obj/vehicle/sealed/mecha
+	var/list/part_integrity = list(
+		BODY_ZONE_HEAD = 100,
+		BODY_ZONE_PRECISE_GROIN = 100,
+		BODY_ZONE_L_ARM = 100,
+		BODY_ZONE_R_ARM = 100,
+		BODY_ZONE_L_LEG = 100,
+		BODY_ZONE_R_LEG = 100,
+	)
+
+/// The groin is the power distribution compartment, separate from chest plating.
+/obj/vehicle/sealed/mecha/proc/part_zone(zone)
+	return zone == BODY_ZONE_PRECISE_GROIN ? zone : deprecise_zone(zone)
+
+/obj/vehicle/sealed/mecha/proc/part_name(zone)
+	switch(zone)
+		if(BODY_ZONE_HEAD)
+			return "Наведение"
+		if(BODY_ZONE_PRECISE_GROIN)
+			return "Питание"
+		if(BODY_ZONE_L_ARM)
+			return "Левая рука"
+		if(BODY_ZONE_R_ARM)
+			return "Правая рука"
+		if(BODY_ZONE_L_LEG)
+			return "Левая нога"
+		if(BODY_ZONE_R_LEG)
+			return "Правая нога"
+
+/// 0 = normal, 1 = impaired, 2 = failed. Missing mounts (e.g. Vim) have no penalty.
+/obj/vehicle/sealed/mecha/proc/part_severity(zone)
+	var/remaining = part_integrity[zone]
+	if(isnull(remaining) || remaining > 50)
+		return 0
+	return remaining > 0 ? 1 : 2
+
+/// Movement penalties apply to the current speed, including terrain and overclocking.
+/obj/vehicle/sealed/mecha/proc/damaged_move_delay()
+	var/leg_penalty = (part_severity(BODY_ZONE_L_LEG) + part_severity(BODY_ZONE_R_LEG)) * 0.25
+	return modified_move_delay(movedelay * (1 + leg_penalty))
+
+/obj/vehicle/sealed/mecha/proc/damaged_step_cost()
+	return step_energy_drain * (1 + 0.5 * part_severity(BODY_ZONE_PRECISE_GROIN))
+
+/// Only warn on a threshold crossing, even if a hit takes the part straight to zero.
+/obj/vehicle/sealed/mecha/proc/damage_part(zone, damage)
+	if(!part_integrity[zone])
+		return
+	var/old_severity = part_severity(zone)
+	var/capacity = max(40, max_integrity * 0.35)
+	part_integrity[zone] = max(0, round(part_integrity[zone] - 100 * damage / capacity, 0.1))
+	var/severity = part_severity(zone)
+	if(severity == old_severity)
+		return
+	var/message = "[part_name(zone)] — [severity == 2 ? "отказ" : "повреждение"]."
+	to_chat(occupants, span_warning(message))
+	log_message(message, LOG_MECHA, color = "red")
+
+/// Pick one module in mounting order. Internal cargo and patient compartments are protected.
+/obj/vehicle/sealed/mecha/proc/module_at_zone(zone)
+	var/category
+	switch(zone)
+		if(BODY_ZONE_L_ARM)
+			return equip_by_category[MECHA_L_ARM]
+		if(BODY_ZONE_R_ARM)
+			return equip_by_category[MECHA_R_ARM]
+		if(BODY_ZONE_HEAD)
+			category = MECHA_UTILITY
+		if(BODY_ZONE_CHEST)
+			category = MECHA_ARMOR
+		if(BODY_ZONE_PRECISE_GROIN)
+			category = MECHA_POWER
+		else
+			return null
+	for(var/obj/item/mecha_parts/mecha_equipment/module in equip_by_category[category])
+		if(!module.detachable && !istype(module, /obj/item/mecha_parts/mecha_equipment/thrusters))
+			continue
+		if(!module.is_broken())
+			return module
+	return null
+
+/// Called once per targeted hit, with actual damage after shields, armour and facing.
+/obj/vehicle/sealed/mecha/proc/try_damage_component(damage, def_zone)
+	if(QDELETED(src) || !def_zone || damage < component_damage_threshold)
+		return
+	var/zone = part_zone(def_zone)
+	damage_part(zone, damage)
+	var/obj/item/mecha_parts/mecha_equipment/module = module_at_zone(zone)
+	if(!module || !module.takes_module_damage || module.is_broken())
+		return
+	// Leave the module installed and repairable, even after a very large hit.
+	module.take_damage(min(module.get_integrity() - 1, damage))
+
+/// A field repair restores only the selected mount. It cannot fix the attached item.
+/obj/vehicle/sealed/mecha/proc/repair_part(zone)
+	if(!(zone in part_integrity) || part_integrity[zone] >= 100)
+		return FALSE
+	part_integrity[zone] = min(100, part_integrity[zone] + 20)
+	return TRUE
+
+/// Revalidate both the operator and the target after each interruptible repair step.
+/obj/vehicle/sealed/mecha/proc/repair_part_from_cabin(mob/user, zone)
+	if(!istext(zone) || !(zone in part_integrity) || !(user in occupants) || DOING_INTERACTION(user, src))
+		return FALSE
+	while(part_integrity[zone] < 100)
+		if(!do_after(user, 1 SECONDS, src) || QDELETED(src) || !(user in occupants) || !repair_part(zone))
+			return FALSE
+	balloon_alert(user, "узел восстановлен")
+	return TRUE

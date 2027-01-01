@@ -210,6 +210,10 @@
 
 /obj/vehicle/sealed/mecha/Initialize(mapload, built_manually)
 	. = ..()
+	if(!max_equip_by_category[MECHA_L_ARM])
+		part_integrity -= BODY_ZONE_L_ARM
+	if(!max_equip_by_category[MECHA_R_ARM])
+		part_integrity -= BODY_ZONE_R_ARM
 	ui_view = new()
 	ui_view.generate_view("mech_view_[REF(src)]")
 	RegisterSignal(src, COMSIG_MOVABLE_MOVED, PROC_REF(on_move))
@@ -306,8 +310,11 @@
 
 
 /obj/vehicle/sealed/mecha/update_icon_state()
+	var/old_state = icon_state
 	icon_state = get_mecha_occupancy_state()
-	return ..()
+	. = ..()
+	if(old_state != icon_state && length(open_uis))
+		update_static_data_for_all_viewers()
 
 /**
  * Toggles Weapons Safety
@@ -467,7 +474,13 @@
 			if(istype(ME, /obj/item/mecha_parts/mecha_equipment/concealed_weapon_bay))
 				continue
 			. += span_notice("[icon2html(ME, user)] \A [ME].")
+			if((mecha_flags & PANEL_OPEN) && ME.takes_module_damage && ME.get_integrity() < ME.max_integrity)
+				. += span_warning("Прочность модуля: [round(100 * ME.get_integrity_percentage())]%.")
 	if(mecha_flags & PANEL_OPEN)
+		. += span_notice("Выберите повреждённую часть и примените сварочный аппарат для ремонта узла.")
+		for(var/zone in part_integrity)
+			if(part_integrity[zone] < 100)
+				. += span_warning("[part_name(zone)]: [part_integrity[zone]]%.")
 		if(servo)
 			. += span_notice("Servo reduces movement power usage by [100 - round(100 / servo.rating)]%")
 		else
@@ -545,7 +558,7 @@
 /// Locate an internal tack in the utility modules
 /obj/vehicle/sealed/mecha/proc/get_internal_tank()
 	var/obj/item/mecha_parts/mecha_equipment/air_tank/module = locate(/obj/item/mecha_parts/mecha_equipment/air_tank) in equip_by_category[MECHA_UTILITY]
-	return module?.internal_tank
+	return module && !module.is_broken() ? module.internal_tank : null
 
 //processing internal damage, temperature, air regulation, alert updates, lights power use.
 /obj/vehicle/sealed/mecha/process(seconds_per_tick)
@@ -701,9 +714,16 @@
 	var/obj/item/mecha_parts/mecha_equipment/selected
 	if(control_flags & VEHICLE_CONTROL_EQUIPMENT)
 		selected = equip_by_category[modifiers[BUTTON] == RIGHT_CLICK ? MECHA_R_ARM : MECHA_L_ARM]
+	var/arm_zone = modifiers[BUTTON] == RIGHT_CLICK ? BODY_ZONE_R_ARM : BODY_ZONE_L_ARM
+	if(part_severity(arm_zone) == 2)
+		balloon_alert(user, "манипулятор отключён!")
+		return
 	var/adjacent = Adjacent(target)
 	var/attack_range = adjacent ? MECHA_MELEE : MECHA_RANGED
 	if(selected && (selected.range & attack_range))
+		if(selected.is_broken())
+			balloon_alert(user, "модуль неисправен!")
+			return
 		if(selected.harmful && (!adjacent || isliving(target)) && HAS_TRAIT(livinguser, TRAIT_PACIFISM))
 			to_chat(livinguser, span_warning("You don't want to harm other living beings!"))
 			return
@@ -728,7 +748,7 @@
 
 	SEND_SIGNAL(user, COMSIG_MOB_USED_CLICK_MECH_MELEE, src)
 	if(target.mech_melee_attack(src, user))
-		TIMER_COOLDOWN_START(src, COOLDOWN_MECHA_MELEE_ATTACK, melee_cooldown)
+		TIMER_COOLDOWN_START(src, COOLDOWN_MECHA_MELEE_ATTACK, melee_cooldown * (1 + 0.5 * part_severity(arm_zone)))
 
 /// Control permissions for the current operator. Physical passengers remain in occupants.
 /obj/vehicle/sealed/mecha/proc/mecha_control_flags(mob/user)
@@ -830,7 +850,7 @@
 				qdel(removed_gases)
 
 	var/obj/item/mecha_parts/mecha_equipment/air_tank/tank = locate(/obj/item/mecha_parts/mecha_equipment/air_tank) in equip_by_category[MECHA_UTILITY]
-	if(cabin_sealed && tank?.auto_pressurize_on_seal && !tank.active)
+	if(cabin_sealed && tank?.auto_pressurize_on_seal && !tank.active && !tank.is_broken())
 		tank.set_active(TRUE)
 	else
 		update_cabin_seal_buttons(tank?.active)

@@ -62,7 +62,7 @@
 	chassis?.update_cabin_seal_buttons(active)
 
 /obj/item/mecha_parts/mecha_equipment/air_tank/process(seconds_per_tick)
-	if(!chassis)
+	if(!chassis || is_broken())
 		return
 	process_cabin_pressure()
 	process_pump()
@@ -150,3 +150,9 @@
 
 /obj/item/mecha_parts/mecha_equipment/air_tank/full
 	start_full = TRUE
+
+/obj/item/mecha_parts/mecha_equipment/air_tank/atom_break(damage_flag)
+	. = ..()
+	tank_pump_active = FALSE
+	if(chassis)
+		disconnect_air()

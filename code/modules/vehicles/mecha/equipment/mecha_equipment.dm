@@ -9,6 +9,9 @@
 	icon_state = "mecha_equip"
 	force = 5
 	max_integrity = 300
+	integrity_failure = 0.25
+	/// Weapons are protected by their mounts. The item can still take normal damage when detached.
+	var/takes_module_damage = TRUE
 	/// Determines what "slot" this attachment will try to attach to on a mech
 	var/equipment_slot = MECHA_WEAPON
 	///Cooldown in ticks required between activations of the equipment
@@ -65,6 +68,9 @@
 	. = ..()
 	if(.)
 		return
+	if(is_inoperable() && action != "detach" && action != "repair" && action != "eject")
+		balloon_alert(usr, "оборудование неисправно!")
+		return TRUE
 	switch(action)
 		if("detach")
 			if(detachable)
@@ -76,13 +82,10 @@
 				set_active(!active)
 			. = TRUE
 		if("repair")
-			ui.close() // allow watching for baddies and the ingame effects
-			chassis.balloon_alert(usr, "starting repair")
-			while(do_after(usr, 1 SECONDS, chassis) && get_integrity() < max_integrity)
-				repair_damage(30)
-			if(get_integrity() == max_integrity)
-				balloon_alert(usr, "repair complete")
-			. = FALSE
+			if(!takes_module_damage || !chassis || !(usr in chassis.occupants) || get_integrity() >= max_integrity)
+				return FALSE
+			ui.close()
+			return repair_from_cabin(usr)
 	var/result = handle_ui_act(action,params,ui,state)
 	if(result) //if handle_ui_act returned anything at all lets just return that instead
 		. = result
@@ -92,8 +95,61 @@
 	SHOULD_CALL_PARENT(FALSE)
 
 
+/// Also protect mounted weapons when explosions are forwarded to the contents of a chassis.
+/obj/item/mecha_parts/mecha_equipment/take_damage(damage_amount, damage_type = BRUTE, damage_flag = "", sound_effect = TRUE, attack_dir, armour_penetration = 0)
+	if(chassis && !takes_module_damage)
+		return 0
+	return ..()
+
+/// Local hits stop before destruction. Even a badly damaged module can be detached and repaired.
+/obj/item/mecha_parts/mecha_equipment/proc/is_broken()
+	return takes_module_damage && get_integrity() <= max_integrity * integrity_failure
+
+/// A replacement weapon inherits the condition of the arm, never the old weapon's damage.
+/obj/item/mecha_parts/mecha_equipment/proc/mount_severity()
+	if(!chassis || equipment_slot != MECHA_WEAPON)
+		return 0
+	if(chassis.equip_by_category[MECHA_L_ARM] == src)
+		return chassis.part_severity(BODY_ZONE_L_ARM)
+	if(chassis.equip_by_category[MECHA_R_ARM] == src)
+		return chassis.part_severity(BODY_ZONE_R_ARM)
+	return 0
+
+/obj/item/mecha_parts/mecha_equipment/proc/is_inoperable()
+	return is_broken() || mount_severity() == 2
+
+/obj/item/mecha_parts/mecha_equipment/atom_break(damage_flag)
+	. = ..()
+	if(!chassis || get_integrity() <= 0)
+		return
+	if(can_be_toggled && active)
+		set_active(FALSE)
+		handle_ui_act("toggle")
+	to_chat(chassis.occupants, span_danger("Отказ модуля: [src]."))
+	playsound(chassis, destroy_sound, 50)
+	log_message("Module offline.", LOG_MECHA, color = "red")
+
+/// Do not carry an interrupted repair over to a different chassis or operator.
+/obj/item/mecha_parts/mecha_equipment/proc/repair_from_cabin(mob/user)
+	var/obj/vehicle/sealed/mecha/original_chassis = chassis
+	if(!chassis || !(user in chassis.occupants) || DOING_INTERACTION(user, chassis))
+		return FALSE
+	while(get_integrity() < max_integrity)
+		if(!do_after(user, 1 SECONDS, original_chassis))
+			return FALSE
+		if(QDELETED(src) || QDELETED(original_chassis) || chassis != original_chassis || !(user in chassis.occupants) || !(src in chassis.flat_equipment))
+			return FALSE
+		repair_damage(30)
+	balloon_alert(user, "модуль восстановлен")
+	return TRUE
+
 /obj/item/mecha_parts/mecha_equipment/proc/get_equip_cooldown(atom/target)
-	return equip_cooldown
+	var/multiplier = 1
+	if(chassis && equipment_slot == MECHA_WEAPON)
+		multiplier += 0.25 * chassis.part_severity(BODY_ZONE_HEAD) + 0.5 * mount_severity()
+	if(takes_module_damage && get_integrity() <= max_integrity * 0.5)
+		multiplier += 0.5
+	return equip_cooldown * multiplier
 
 /**
  * Checks whether this mecha equipment can be active
@@ -115,8 +171,8 @@
 	if(chassis.equipment_disabled)
 		to_chat(chassis.occupants, span_warning("Error -- Equipment control unit is unresponsive."))
 		return FALSE
-	if(get_integrity() <= 1)
-		to_chat(chassis.occupants, span_warning("Error -- Equipment critically damaged."))
+	if(is_inoperable())
+		to_chat(chassis.occupants, span_warning("Модуль или его крепление неисправны."))
 		return FALSE
 	if(TIMER_COOLDOWN_RUNNING(chassis, COOLDOWN_MECHA_EQUIPMENT(type)))
 		return FALSE
@@ -151,7 +207,7 @@
 /obj/item/mecha_parts/mecha_equipment/proc/do_after_checks(atom/target, flags = MECH_DO_AFTER_DIR_CHANGE_FLAG)
 	. = TRUE
 
-	if(!chassis)
+	if(!chassis || is_inoperable())
 		return FALSE
 
 	if(flags & MECH_DO_AFTER_DIR_CHANGE_FLAG && !(get_dir(chassis, target) & chassis.dir))
