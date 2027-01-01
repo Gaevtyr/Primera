@@ -156,8 +156,13 @@
 	var/base_cost = mech.damaged_step_cost()
 	var/base_cooldown = weapon.get_equip_cooldown()
 	mech.try_damage_component(200, BODY_ZONE_PRECISE_L_FOOT)
-	TEST_ASSERT(mech.damaged_move_delay() > base_delay, "Failed leg did not slow the mech")
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_L_LEG], 0, "Foot damage did not disable the corresponding leg")
+	// CI sets RUN_DELAY to zero. Compare against the configured delay for a 50% penalty.
+	TEST_ASSERT_EQUAL(mech.damaged_move_delay(), modified_move_delay(mech.movedelay * 1.5), "Incorrect delay with one failed leg")
 	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_R_LEG], 100, "Untargeted leg took damage")
+	mech.try_damage_component(200, BODY_ZONE_PRECISE_R_FOOT)
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_R_LEG], 0, "Right foot damage did not disable the right leg")
+	TEST_ASSERT_EQUAL(mech.damaged_move_delay(), modified_move_delay(mech.movedelay * 2), "Incorrect delay with both legs disabled")
 	TEST_ASSERT_EQUAL(mech.damaged_step_cost(), base_cost, "Leg damage affected the power bus")
 
 	var/obj/item/mecha_parts/mecha_equipment/generator/generator = EASY_ALLOCATE()
@@ -185,6 +190,8 @@
 	mech.full_repair()
 	mech.full_repair()
 	TEST_ASSERT_EQUAL(mech.get_armor_rating(ENERGY), base_armor, "Full repair lost or duplicated passive armor")
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_L_LEG], 100, "Full repair left the left leg damaged")
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_R_LEG], 100, "Full repair left the right leg damaged")
 	TEST_ASSERT_EQUAL(mech.damaged_move_delay(), base_delay, "Full repair left the mech slowed")
 	TEST_ASSERT_EQUAL(mech.damaged_step_cost(), base_cost, "Full repair left an energy penalty")
 	TEST_ASSERT_EQUAL(weapon.get_equip_cooldown(), base_cooldown, "Full repair left a targeting penalty")
