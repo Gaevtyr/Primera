@@ -80,9 +80,9 @@
 	TEST_ASSERT_NOTNULL(right_arm_equipment, "[demo_mech] spawned without any equipment in their right arm slot.")
 	TEST_ASSERT_EQUAL(right_arm_equipment.get_integrity(), right_arm_equipment.max_integrity, "[demo_mech] somehow took damage to its right arm, despite not being targeted.")
 
-/// Each hit must apply post-armor damage to the selected mount exactly once.
+/// The arm takes its share after armor and facing, without damaging the weapon.
 /datum/unit_test/mecha_damage/proc/check_mount(obj/vehicle/sealed/mecha/mech, obj/item/mecha_parts/mecha_equipment/weapon, previous, damage, hit_by_phrase)
-	var/expected = max(0, round(previous - damage, DAMAGE_PRECISION))
+	var/expected = max(0, round(previous - round(damage * 0.8, DAMAGE_PRECISION), DAMAGE_PRECISION))
 	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_L_ARM], expected, "Incorrect mount damage when [hit_by_phrase]")
 	TEST_ASSERT_EQUAL(mech.part_percent(BODY_ZONE_R_ARM), 100, "Untargeted mount damaged when [hit_by_phrase]")
 	TEST_ASSERT_EQUAL(weapon.get_integrity(), weapon.max_integrity, "Mounted weapon damaged when [hit_by_phrase]")
@@ -112,7 +112,7 @@
 	TEST_ASSERT(mech.part_percent(BODY_ZONE_L_ARM) < 100, "A small hit failed to reduce structural HP")
 	TEST_ASSERT_EQUAL(left.get_integrity(), left.max_integrity, "Subthreshold hit damaged equipment")
 
-	mech.attack_generic(attacker, 0.55 * mech.part_capacity[BODY_ZONE_L_ARM], BRUTE, 0, FALSE)
+	mech.attack_generic(attacker, 0.7 * mech.part_capacity[BODY_ZONE_L_ARM], BRUTE, 0, FALSE)
 	TEST_ASSERT(left.get_equip_cooldown() > initial_delay, "Damaged mount did not slow down the weapon")
 	TEST_ASSERT(!left.is_inoperable(), "A partly damaged mount should still function")
 	mech.attack_generic(attacker, 0.2 * mech.max_integrity, BRUTE, 0, FALSE)
@@ -179,6 +179,8 @@
 	TEST_ASSERT(weapon.get_equip_cooldown() > base_cooldown, "Damaged targeting did not slow weapons")
 	TEST_ASSERT_EQUAL(utility.get_integrity(), utility.max_integrity - 100, "Utility did not receive the targeted damage")
 
+	// Earlier hits have already exhausted the hull. Restore it before testing a direct armor hit.
+	mech.full_repair()
 	var/obj/item/mecha_parts/mecha_equipment/armor/plate = mech.module_at_zone(BODY_ZONE_CHEST)
 	var/base_armor = mech.get_armor_rating(ENERGY)
 	mech.try_damage_component(250, BODY_ZONE_CHEST)
@@ -199,7 +201,55 @@
 	TEST_ASSERT_EQUAL(generator.get_integrity(), generator.max_integrity, "Full repair skipped equipment")
 	TEST_ASSERT(!generator.active, "Repair unexpectedly restarted the generator")
 
-/// Structural HP is the sum of real parts. Overkill cannot bypass a surviving part.
+/// Durand has 140 hull HP, 50 per arm, 55 per leg, 40 targeting and 60 power.
+/datum/unit_test/mecha_damage_distribution/Run()
+	var/obj/vehicle/sealed/mecha/durand/mech = EASY_ALLOCATE()
+	mech.try_damage_component(20, BODY_ZONE_CHEST)
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_CHEST], 120, "Direct hull hit was split")
+	mech.try_damage_component(20, BODY_ZONE_PRECISE_R_HAND)
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_R_ARM], 34, "Hand hit did not apply 80% to its arm")
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_CHEST], 116, "Arm hit did not apply 20% to the hull")
+	mech.try_damage_component(20, BODY_ZONE_PRECISE_L_FOOT)
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_L_LEG], 39, "Foot hit did not apply 80% to its leg")
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_CHEST], 112, "Leg hit did not apply 20% to the hull")
+	mech.try_damage_component(20, BODY_ZONE_PRECISE_EYES)
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_HEAD], 26, "Targeting did not receive 70%")
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_CHEST], 106, "Targeting hit did not transfer 30%")
+	mech.try_damage_component(20, BODY_ZONE_PRECISE_GROIN)
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_PRECISE_GROIN], 46, "Power did not receive 70%")
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_CHEST], 100, "Power hit did not transfer 30%")
+	TEST_ASSERT_EQUAL(mech.get_integrity(), 350, "Splitting a hit changed the damage budget")
+	mech.full_repair()
+	mech.try_damage_component(80, BODY_ZONE_L_ARM)
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_L_ARM], 0, "Overkill left HP on the arm")
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_CHEST], 110, "The hull did not receive all 30 excess HP")
+	TEST_ASSERT_EQUAL(mech.get_integrity(), 370, "Arm overkill was lost or duplicated")
+	mech.try_damage_component(200, BODY_ZONE_L_ARM)
+	TEST_ASSERT_EQUAL(mech.get_integrity(), 260, "Hull overkill spilled into unrelated parts")
+	mech.try_damage_component(10, BODY_ZONE_R_LEG)
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_R_LEG], 45, "An absent hull absorbed part of a leg hit")
+
+/// A transferred hit cannot also damage a second module or bypass the equipment threshold.
+/datum/unit_test/mecha_damage_transfer_modules/Run()
+	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
+	var/obj/item/mecha_parts/mecha_equipment/hydraulic_clamp/tool = EASY_ALLOCATE()
+	var/obj/item/mecha_parts/mecha_equipment/armor/antiemp_armor_booster/plate = EASY_ALLOCATE()
+	tool.attach(mech)
+	plate.attach(mech)
+	mech.try_damage_component(9, BODY_ZONE_L_ARM)
+	TEST_ASSERT_EQUAL(tool.get_integrity(), tool.max_integrity, "Subthreshold hit damaged the clamp")
+	mech.try_damage_component(10, BODY_ZONE_L_ARM)
+	TEST_ASSERT_EQUAL(tool.get_integrity(), tool.max_integrity - 10, "Module threshold used only the arm share")
+	mech.try_damage_component(30, BODY_ZONE_L_ARM)
+	mech.try_damage_component(10, BODY_ZONE_L_ARM)
+	TEST_ASSERT_EQUAL(tool.get_integrity(), tool.max_integrity - 40, "A destroyed mount passed damage to its equipment")
+	TEST_ASSERT_EQUAL(plate.get_integrity(), plate.max_integrity, "Transferred damage also struck hull armor")
+	TEST_ASSERT_EQUAL(mech.get_integrity(), mech.max_integrity - 59, "Module damage changed hull HP")
+	mech.full_repair()
+	mech.try_damage_component(7.3, null)
+	TEST_ASSERT_EQUAL(mech.get_integrity(), round(mech.max_integrity - 7.3, DAMAGE_PRECISION), "Fractional ambient damage changed during distribution")
+
+/// Structural HP is the sum of real parts. Overkill cannot bypass a surviving part once the hull is gone.
 /datum/unit_test/mecha_structural_health/Run()
 	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
 	var/remaining = 0
@@ -342,14 +392,16 @@
 	pilot.forceMove(mech)
 	mech.add_occupant(pilot, VEHICLE_CONTROL_DRIVE, TRUE)
 	attacker.zone_selected = BODY_ZONE_L_ARM
-	mech.attack_generic(attacker, mech.max_integrity, BRUTE, 0, FALSE)
+	mech.attack_generic(attacker, 50, BRUTE, 0, FALSE)
 	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_L_ARM], 0, "Arm did not break")
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_CHEST], 28, "Arm overkill did not reach the hull")
 	mech.attack_generic(attacker, 8, BRUTE, 0, FALSE)
-	TEST_ASSERT_EQUAL(pilot.get_brute_loss(), 0, "A broken arm exposed the pilot")
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_CHEST], 20, "Broken arm did not transfer the entire hit")
+	mech.attack_generic(attacker, 30, BRUTE, 0, FALSE)
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_CHEST], 0, "Transferred damage did not break the hull")
+	mech.attack_generic(attacker, 8, BRUTE, 0, FALSE)
+	TEST_ASSERT_EQUAL(pilot.get_brute_loss(), 0, "Indirect damage reached the driver through a broken arm")
 	attacker.zone_selected = BODY_ZONE_CHEST
-	mech.attack_generic(attacker, mech.max_integrity, BRUTE, 0, FALSE)
-	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_CHEST], 0, "Hull did not break")
-	TEST_ASSERT_EQUAL(pilot.get_brute_loss(), 0, "The breaking hit also damaged the pilot")
 	var/before = mech.get_integrity()
 	mech.attack_generic(attacker, 8, BRUTE, 0, FALSE)
 	TEST_ASSERT(pilot.get_brute_loss() > 0, "Exposed pilot was not hit")
@@ -627,6 +679,9 @@
 	data = mech.ui_data(user)
 	TEST_ASSERT(data["scanmod_rating"] && length(data["parts"]) == length(mech.part_integrity), "Reinstalling scanner did not restore diagnostics")
 
+/datum/unit_test/mecha_cable_repair
+	var/obj/vehicle/sealed/mecha/repair_target
+
 /datum/unit_test/mecha_cable_repair/Run()
 	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
 	var/mob/living/carbon/human/consistent/slow/user = EASY_ALLOCATE()
@@ -644,8 +699,13 @@
 	cable.melee_attack_chain(user, mech, list())
 	TEST_ASSERT_EQUAL(module.get_integrity(), before, "Repaired through closed panel")
 	mech.mecha_flags |= PANEL_OPEN
-	addtimer(CALLBACK(src, PROC_REF(close_panel), mech), 0.5 SECONDS)
+	// Close after the initial panel check, independently of the test mob's action speed.
+	repair_target = mech
+	RegisterSignal(user, COMSIG_DO_AFTER_BEGAN, PROC_REF(close_panel))
 	cable.melee_attack_chain(user, mech, list())
+	UnregisterSignal(user, COMSIG_DO_AFTER_BEGAN)
+	repair_target = null
+	TEST_ASSERT(!(mech.mecha_flags & PANEL_OPEN), "Repair never started with an open panel")
 	TEST_ASSERT_EQUAL(cable.get_amount(), start, "Interrupted repair consumed cable")
 	TEST_ASSERT_EQUAL(module.get_integrity(), before, "Interrupted repair restored HP")
 	mech.mecha_flags |= PANEL_OPEN
@@ -661,5 +721,6 @@
 	TEST_ASSERT_EQUAL(module.get_integrity(), before + 30, "Last cable unit should restore exactly 30 HP")
 	TEST_ASSERT(QDELETED(cable), "Last cable unit was not consumed")
 
-/datum/unit_test/mecha_cable_repair/proc/close_panel(obj/vehicle/sealed/mecha/mech)
-	mech.mecha_flags &= ~PANEL_OPEN
+/datum/unit_test/mecha_cable_repair/proc/close_panel(mob/source)
+	SIGNAL_HANDLER
+	repair_target.mecha_flags &= ~PANEL_OPEN

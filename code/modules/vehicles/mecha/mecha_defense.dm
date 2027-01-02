@@ -8,7 +8,7 @@
  * ## Armor modules
  * Pretty simple, adds armor, you can choose against what
  * ## Local damage
- * Hits affect the targeted mount. System effects follow the condition of the relevant part.
+ * Distribute post-armor hits between the targeted part and the hull.
  */
 
 /obj/vehicle/sealed/mecha/take_damage(damage_amount, damage_type = BRUTE, damage_flag = "", sound_effect = TRUE, attack_dir, armour_penetration = 0)
@@ -20,10 +20,13 @@
 	if(damage_taken <= 0 || QDELETED(src))
 		return damage_taken
 
-	if(zone && part_severity(part_zone(zone)) == 2)
-		if(part_zone(zone) == BODY_ZONE_CHEST)
+	// Only a direct hit on an already open hull reaches the driver, never transferred damage.
+	if(zone && !part_integrity[BODY_ZONE_CHEST])
+		var/target_zone = part_zone(zone)
+		if(target_zone == BODY_ZONE_CHEST)
 			return damage_exposed_pilot(damage_taken, damage_type, damage_flag, armour_penetration)
-		return 0
+		if(part_severity(target_zone) == 2)
+			return 0
 	try_damage_component(damage_taken, zone, damage_flag)
 	if(QDELETED(src) || !get_integrity())
 		return damage_taken

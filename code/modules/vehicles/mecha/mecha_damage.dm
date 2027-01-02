@@ -262,7 +262,7 @@
 			return module
 	return null
 
-/// Unzoned hits reach one surviving part. Aimed hits stay on their selected mount.
+/// Split one post-armor hit. Ambient hits pick a surviving part but never target equipment.
 /obj/vehicle/sealed/mecha/proc/try_damage_component(damage, def_zone, damage_flag)
 	if(QDELETED(src) || damage <= 0)
 		return
@@ -276,7 +276,22 @@
 		if(!length(remaining))
 			return
 		structural_zone = pick(remaining)
-	damage_part(structural_zone, damage, damage_flag)
+	if(!part_integrity[structural_zone])
+		// An already destroyed mount exposes the hull, not its attached equipment.
+		damage_part(BODY_ZONE_CHEST, damage, damage_flag)
+		return
+
+	if(structural_zone != BODY_ZONE_CHEST && part_integrity[BODY_ZONE_CHEST])
+		var/local_fraction = (structural_zone == BODY_ZONE_HEAD || structural_zone == BODY_ZONE_PRECISE_GROIN) ? 0.7 : 0.8
+		var/total = round(damage, DAMAGE_PRECISION)
+		var/local_damage = min(part_integrity[structural_zone], round(total * local_fraction, DAMAGE_PRECISION))
+		// Subtract only the HP the part can absorb. The hull also takes any overkill.
+		damage_part(structural_zone, local_damage, damage_flag)
+		damage_part(BODY_ZONE_CHEST, total - local_damage, damage_flag)
+	else
+		damage_part(structural_zone, damage, damage_flag)
+
+	// Only the directly targeted module can be hit, once, at the original impact strength.
 	if(QDELETED(src) || !get_integrity() || !zone || damage < component_damage_threshold)
 		return
 	var/obj/item/mecha_parts/mecha_equipment/module = module_at_zone(zone)
