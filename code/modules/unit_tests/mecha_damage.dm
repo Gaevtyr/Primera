@@ -99,7 +99,6 @@
 /datum/unit_test/mecha_local_damage/Run()
 	var/obj/vehicle/sealed/mecha/marauder/mauler/loaded/mech = EASY_ALLOCATE()
 	var/mob/living/carbon/human/consistent/attacker = EASY_ALLOCATE()
-	mech.internal_damage_probability = 0
 	mech.setDir(EAST)
 	var/list/diagnostics = mech.ui_static_data(attacker)
 	TEST_ASSERT_EQUAL(diagnostics["chassis_model"], "mauler", "Wrong chassis profile in diagnostics")
@@ -203,7 +202,6 @@
 /// Structural HP is the sum of real parts. Overkill cannot bypass a surviving part.
 /datum/unit_test/mecha_structural_health/Run()
 	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
-	mech.internal_damage_probability = 0
 	var/remaining = 0
 	for(var/zone in mech.part_integrity)
 		remaining += mech.part_integrity[zone]
@@ -341,7 +339,6 @@
 	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
 	var/mob/living/carbon/human/consistent/pilot = EASY_ALLOCATE()
 	var/mob/living/carbon/human/consistent/attacker = EASY_ALLOCATE()
-	mech.internal_damage_probability = 0
 	pilot.forceMove(mech)
 	mech.add_occupant(pilot, VEHICLE_CONTROL_DRIVE, TRUE)
 	attacker.zone_selected = BODY_ZONE_L_ARM
@@ -369,7 +366,6 @@
 	var/obj/vehicle/sealed/mecha/savannah_ivanov/mech = EASY_ALLOCATE()
 	var/mob/living/carbon/human/consistent/pilot = EASY_ALLOCATE()
 	var/mob/living/carbon/human/consistent/gunner = EASY_ALLOCATE()
-	mech.internal_damage_probability = 0
 	pilot.forceMove(mech)
 	mech.add_occupant(pilot, VEHICLE_CONTROL_DRIVE, TRUE)
 	gunner.forceMove(mech)
@@ -404,28 +400,98 @@
 	TEST_ASSERT_EQUAL(mech.part_percent(BODY_ZONE_PRECISE_GROIN), 100, "Destruction damaged the power bus")
 	TEST_ASSERT(!mech.repair_part(BODY_ZONE_CHEST), "Repair revived a destroyed mech")
 
-/// A pilot may fix a single real internal fault, but cannot use external tools from the cabin.
+/// Structural and module repairs require access from outside the cabin.
 /datum/unit_test/mecha_repair_access/Run()
 	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
 	var/mob/living/carbon/human/consistent/pilot = EASY_ALLOCATE()
 	var/mob/living/carbon/human/consistent/mechanic = EASY_ALLOCATE()
-	mech.set_internal_damage(MECHA_INT_SHORT_CIRCUIT)
-	mech.set_internal_damage(MECHA_INT_FIRE)
 	pilot.forceMove(mech)
 	mech.add_occupant(pilot, VEHICLE_CONTROL_DRIVE, TRUE)
 	mech.mecha_flags |= PANEL_OPEN
-	TEST_ASSERT(mech.can_repair_internal(pilot, MECHA_INT_SHORT_CIRCUIT, FALSE), "Pilot cannot fix a short circuit")
-	TEST_ASSERT(!mech.can_repair_internal(pilot, MECHA_INT_SHORT_CIRCUIT | MECHA_INT_FIRE, FALSE), "A forged multi-fault request was allowed")
-	TEST_ASSERT(!mech.can_repair_internal(pilot, MECHA_INT_CONTROL_LOST, FALSE), "A nonexistent fault was accepted")
 	TEST_ASSERT(!mech.can_service_panel(pilot), "Pilot could work through the panel from inside")
-	TEST_ASSERT(!mech.can_repair_internal(mechanic, MECHA_INT_FIRE, FALSE), "An outsider got cabin access")
 	TEST_ASSERT(mech.can_service_panel(mechanic), "An adjacent mechanic could not access an open panel")
 	mech.damage_part(BODY_ZONE_CHEST, 10)
 	var/before = mech.get_integrity()
 	mech.welder_act(pilot, null)
 	TEST_ASSERT_EQUAL(mech.get_integrity(), before, "Pilot welded from the cabin")
 	mech.remove_occupant(pilot)
-	TEST_ASSERT(!mech.can_repair_internal(pilot, MECHA_INT_FIRE, FALSE), "An ejected pilot retained cabin access")
+
+/// An impaired hull loses temperature control, then containment. Repair removes each effect separately.
+/datum/unit_test/mecha_hull_effects/Run()
+	var/obj/vehicle/sealed/mecha/durand/mech = EASY_ALLOCATE()
+	mech.cabin_sealed = TRUE
+	mech.cabin_air.set_gas(/datum/gas/oxygen, 20)
+	mech.cabin_air.temperature = T20C + 30
+	var/start_moles = mech.cabin_air.total_moles()
+	var/start_temp = mech.cabin_air.temperature
+	mech.damage_part(BODY_ZONE_CHEST, 70)
+	mech.process_cabin_air(1)
+	TEST_ASSERT_EQUAL(mech.cabin_air.temperature, start_temp, "Regulator kept working at half hull HP")
+	TEST_ASSERT_EQUAL(mech.cabin_air.total_moles(), start_moles, "Half HP hull leaked too soon")
+	TEST_ASSERT(!mech.has_power_short() && !mech.has_power_fire(), "Hull damage caused an unrelated electrical fault")
+	mech.damage_part(BODY_ZONE_CHEST, 35)
+	TEST_ASSERT(mech.has_cabin_breach(), "Quarter HP hull did not breach")
+	mech.process_cabin_air(1)
+	var/after_leak = mech.cabin_air.total_moles()
+	TEST_ASSERT(after_leak < start_moles, "A breached cabin retained all gas")
+	mech.repair_part(BODY_ZONE_CHEST)
+	mech.process_cabin_air(1)
+	TEST_ASSERT_EQUAL(mech.cabin_air.total_moles(), after_leak, "Hull repair did not stop the leak")
+	TEST_ASSERT_EQUAL(mech.cabin_air.temperature, start_temp, "Partial repair restored temperature control too early")
+	mech.repair_part(BODY_ZONE_CHEST)
+	mech.process_cabin_air(1)
+	TEST_ASSERT(mech.cabin_air.temperature < start_temp, "Repaired regulator did not cool the cabin")
+	var/obj/vehicle/sealed/mecha/ripley/open_mech = EASY_ALLOCATE()
+	open_mech.damage_part(BODY_ZONE_CHEST, open_mech.max_integrity)
+	TEST_ASSERT(!open_mech.has_cabin_breach(), "An open cockpit acquired a pressure fault")
+
+/// A live short drains charge, critical damage heats a sealed cabin, and a dead bus is isolated.
+/datum/unit_test/mecha_power_effects/Run()
+	var/obj/vehicle/sealed/mecha/durand/mech = EASY_ALLOCATE()
+	mech.cabin_sealed = TRUE
+	mech.cabin_air.set_gas(/datum/gas/oxygen, 20)
+	mech.cabin_air.temperature = T20C
+	var/initial_charge = mech.cell.charge
+	mech.damage_part(BODY_ZONE_PRECISE_GROIN, 30)
+	TEST_ASSERT(mech.has_power_short() && !mech.has_power_fire(), "Incorrect electrical effects at half HP")
+	mech.process(1)
+	TEST_ASSERT(mech.cell.charge < initial_charge, "A short did not draw charge")
+	mech.damage_part(BODY_ZONE_PRECISE_GROIN, 15)
+	TEST_ASSERT(mech.has_power_fire(), "Critical bus did not ignite")
+	mech.process(1)
+	TEST_ASSERT(mech.cabin_air.temperature > T20C, "Fire did not heat the cabin")
+	TEST_ASSERT_EQUAL(mech.part_percent(BODY_ZONE_CHEST), 100, "Fire hit an unrelated part")
+	mech.repair_part(BODY_ZONE_PRECISE_GROIN)
+	TEST_ASSERT(mech.has_power_short() && !mech.has_power_fire(), "Bus repair skipped a threshold")
+	mech.repair_part(BODY_ZONE_PRECISE_GROIN)
+	TEST_ASSERT(!mech.has_power_short(), "Repaired bus kept shorting")
+	mech.wires.cut(WIRE_ZAP)
+	TEST_ASSERT(mech.has_power_short(), "Cut wires did not short the live bus")
+	mech.wires.cut(WIRE_ZAP)
+	TEST_ASSERT(!mech.has_power_short(), "Mended wire still shorted the bus")
+	mech.damage_part(BODY_ZONE_PRECISE_GROIN, mech.max_integrity)
+	TEST_ASSERT(mech.power_failed && !mech.has_power_short() && !mech.has_power_fire(), "Dead bus kept drawing power")
+
+/// Failures are derived from the fitted parts, including those restored by a droid.
+/datum/unit_test/mecha_control_effects/Run()
+	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
+	mech.damage_part(BODY_ZONE_HEAD, mech.max_integrity)
+	TEST_ASSERT(mech.has_part_warning() && !mech.steering_lost(), "Targeting failure affected steering")
+	mech.damage_part(BODY_ZONE_L_LEG, mech.max_integrity)
+	TEST_ASSERT(!mech.steering_lost(), "One serviceable leg must preserve steering")
+	mech.damage_part(BODY_ZONE_R_LEG, mech.max_integrity)
+	TEST_ASSERT(mech.steering_lost(), "Loss of both legs did not affect steering")
+	mech.repair_part(BODY_ZONE_L_LEG)
+	TEST_ASSERT(!mech.steering_lost(), "One repaired leg did not restore steering")
+	mech.full_repair()
+	TEST_ASSERT(!mech.has_part_warning(), "A full repair left a warning behind")
+	var/obj/item/mecha_parts/mecha_equipment/repair_droid/droid = EASY_ALLOCATE()
+	droid.attach(mech)
+	droid.set_active(TRUE)
+	droid.handle_ui_act("toggle")
+	mech.damage_part(BODY_ZONE_PRECISE_GROIN, mech.part_capacity[BODY_ZONE_PRECISE_GROIN] / 2)
+	droid.process(2)
+	TEST_ASSERT(!mech.has_power_short(), "Droid did not clear the short by restoring bus HP")
 
 /// Re-evaluate priority at every tick and reserve energy before restoring structural HP.
 /datum/unit_test/mecha_repair_priority/Run()

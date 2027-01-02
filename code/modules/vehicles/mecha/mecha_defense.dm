@@ -7,10 +7,8 @@
  * Basically the tldr is that mechs are less flexible so we encourage good positioning, pretty simple
  * ## Armor modules
  * Pretty simple, adds armor, you can choose against what
- * ## Internal damage
- * When taking damage will force you to take some time to repair, encourages improvising in a fight
- * Targeting different def zones will damage them to encurage a more strategic approach to fights
- * where they target the "dangerous" modules
+ * ## Local damage
+ * Hits affect the targeted mount. System effects follow the condition of the relevant part.
  */
 
 /obj/vehicle/sealed/mecha/take_damage(damage_amount, damage_type = BRUTE, damage_flag = "", sound_effect = TRUE, attack_dir, armour_penetration = 0)
@@ -31,7 +29,6 @@
 		return damage_taken
 
 	spark_system?.start()
-	try_deal_internal_damage(damage_taken)
 	if(damage_taken >= 5 || prob(33))
 		to_chat(occupants, "[icon2html(src, occupants)][span_userdanger("Taking damage!")]")
 	log_message("Took [damage_taken] points of damage. Damage type: [damage_type]", LOG_MECHA)
@@ -361,7 +358,7 @@
 	. = ..()
 	if(mecha_flags & PANEL_OPEN)
 		. += span_notice("The panel is open. You could use a <b>crowbar</b> to eject parts or lock the panel back with a <b>screwdriver</b>.")
-		. += span_notice("Используйте <b>сварку</b> для ремонта выбранного узла или <b>мультитул</b> для ремонта модулей и внутренних систем.")
+		. += span_notice("Используйте <b>сварку</b> для ремонта выбранного узла или <b>мультитул</b> для ремонта модулей.")
 	else
 		. += span_notice("You could unlock the maintenance cover with a <b>screwdriver</b>.")
 
@@ -426,22 +423,16 @@
 	if(DOING_INTERACTION(user, src))
 		return
 	var/list/options = list()
-	for(var/flag in bitfield_to_list(internal_damage))
-		options[get_int_repair_fluff_start(flag)] = flag
 	for(var/obj/item/mecha_parts/mecha_equipment/module as anything in flat_equipment)
 		if(module.takes_module_damage && module.get_integrity() < module.max_integrity)
 			options["[length(options) + 1]. [module.name] ([round(module.get_integrity_percentage() * 100)]%)"] = module
 	if(!length(options))
 		balloon_alert(user, "неисправностей нет")
 		return
-	var/selected = tgui_input_list(user, "Выберите систему или модуль", "Внешний ремонт", options)
+	var/selected = tgui_input_list(user, "Выберите повреждённый модуль", "Внешний ремонт", options)
 	if(!selected || !can_service_panel(user) || QDELETED(tool) || user.get_active_held_item() != tool || DOING_INTERACTION(user, src))
 		return
-	var/target = options[selected]
-	if(isnum(target))
-		try_repair_int_damage(user, target, tool)
-		return
-	var/obj/item/mecha_parts/mecha_equipment/equipment = target
+	var/obj/item/mecha_parts/mecha_equipment/equipment = options[selected]
 	while(!QDELETED(equipment) && equipment.chassis == src && equipment.get_integrity() < equipment.max_integrity)
 		if(!tool.use_tool(src, user, 1 SECONDS) || !can_service_panel(user))
 			return
@@ -502,16 +493,6 @@
 	if(cell && charge_cell)
 		cell.charge = cell.maxcharge
 		diag_hud_set_mechcell()
-	if(internal_damage & MECHA_INT_FIRE)
-		clear_internal_damage(MECHA_INT_FIRE)
-	if(internal_damage & MECHA_INT_TEMP_CONTROL)
-		clear_internal_damage(MECHA_INT_TEMP_CONTROL)
-	if(internal_damage & MECHA_INT_SHORT_CIRCUIT)
-		clear_internal_damage(MECHA_INT_SHORT_CIRCUIT)
-	if(internal_damage & MECHA_CABIN_AIR_BREACH)
-		clear_internal_damage(MECHA_CABIN_AIR_BREACH)
-	if(internal_damage & MECHA_INT_CONTROL_LOST)
-		clear_internal_damage(MECHA_INT_CONTROL_LOST)
 
 /obj/vehicle/sealed/mecha/repair_damage(amount)
 	if(amount <= 0 || !get_integrity())

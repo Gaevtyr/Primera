@@ -19,7 +19,7 @@
 /datum/wires/mecha/get_status()
 	var/obj/vehicle/sealed/mecha/mecha = holder
 	var/list/status = list()
-	status += "The orange light is [mecha.internal_damage & MECHA_INT_SHORT_CIRCUIT ? "on" : "off"]."
+	status += "The orange light is [mecha.has_power_short() ? "on" : "off"]."
 	status += "The red light is [mecha.overclock_mode ? "blinking" : "off"]."
 	status += "The green light is [(mecha.mecha_flags & ID_LOCK_ON) || mecha.dna_lock ? "on" : "off"]."
 	if(mecha.mecha_flags & HAS_LIGHTS)
@@ -37,9 +37,9 @@
 			mecha.equipment_disabled = TRUE
 			mecha.set_mouse_pointer()
 		if(WIRE_ZAP)
-			mecha.internal_damage ^= MECHA_INT_SHORT_CIRCUIT
+			mecha.drain_short_circuit(1)
 		if(WIRE_LIGHT)
-			mecha.set_light_on(!mecha.light_on)
+			mecha.set_light_on(!mecha.power_failed && !mecha.light_on)
 		if(WIRE_OVERCLOCK)
 			mecha.toggle_overclock()
 		if(WIRE_LAUNCH)
@@ -56,14 +56,11 @@
 			mecha.equipment_disabled = !mend
 			mecha.set_mouse_pointer()
 		if(WIRE_ZAP)
-			if(mend)
-				mecha.internal_damage &= ~MECHA_INT_SHORT_CIRCUIT
-			else
-				mecha.internal_damage |= MECHA_INT_SHORT_CIRCUIT
-				if(isliving(source))
-					mecha.shock(source, 50)
+			mecha.diag_hud_set_mechstat()
+			if(!mend && isliving(source))
+				mecha.shock(source, 50)
 		if(WIRE_LIGHT)
-			mecha.set_light_on(!mend)
+			mecha.set_light_on(!mecha.power_failed && !mend)
 		if(WIRE_OVERCLOCK)
 			if(!mend)
 				mecha.toggle_overclock(FALSE)
@@ -73,7 +70,7 @@
 
 /datum/wires/mecha/proc/try_attack(mob/living/target)
 	var/obj/vehicle/sealed/mecha/mecha = holder
-	if(mecha.occupant_amount()) //no powergamers sorry
+	if(mecha.power_failed || mecha.occupant_amount()) //no powergamers sorry
 		return
 	var/list/obj/item/mecha_parts/mecha_equipment/armaments = list()
 	if(!isnull(mecha.equip_by_category[MECHA_R_ARM]))
@@ -101,7 +98,7 @@
 		return
 	var/mob/user = ui.user
 	var/obj/vehicle/sealed/mecha/mecha = holder
-	if(!HAS_SILICON_ACCESS(user) && mecha.internal_damage & MECHA_INT_SHORT_CIRCUIT && mecha.shock(usr))
+	if(!HAS_SILICON_ACCESS(user) && mecha.has_power_short() && mecha.shock(usr))
 		return FALSE
 
 /datum/wires/mecha/can_reveal_wires(mob/user)

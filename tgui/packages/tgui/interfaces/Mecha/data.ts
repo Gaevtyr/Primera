@@ -17,7 +17,10 @@ export type MainData = {
   power_level: number;
   power_max: number;
   mecha_flags: number;
-  internal_damage: number;
+  cabin_breach: BooleanLike;
+  power_short: BooleanLike;
+  power_fire: BooleanLike;
+  steering_lost: BooleanLike;
   parts: {
     zone: 'chest' | 'head' | 'groin' | 'l_arm' | 'r_arm' | 'l_leg' | 'r_leg';
     name: string;
@@ -26,7 +29,6 @@ export type MainData = {
     max_hp: number;
     severity: 0 | 1 | 2;
   }[];
-  internal_damage_keys: string[];
   mechflag_keys: Record<string, number>;
 
   can_use_overclock: BooleanLike;

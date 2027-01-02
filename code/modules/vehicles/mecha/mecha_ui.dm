@@ -56,13 +56,6 @@
 		"LIGHTS_ON" = LIGHTS_ON,
 		"HAS_LIGHTS" = HAS_LIGHTS,
 	)
-	data["internal_damage_keys"] = list(
-		"MECHA_INT_FIRE" = MECHA_INT_FIRE,
-		"MECHA_INT_TEMP_CONTROL" = MECHA_INT_TEMP_CONTROL,
-		"MECHA_CABIN_AIR_BREACH" = MECHA_CABIN_AIR_BREACH,
-		"MECHA_INT_CONTROL_LOST" = MECHA_INT_CONTROL_LOST,
-		"MECHA_INT_SHORT_CIRCUIT" = MECHA_INT_SHORT_CIRCUIT,
-	)
 	data["diagnostic_status"] = HAS_TRAIT(src, TRAIT_MECHA_DIAGNOSTIC_CREATED)
 
 	var/list/regions = list()
@@ -88,7 +81,10 @@
 	data["power_level"] = cell?.charge
 	data["power_max"] = cell?.maxcharge
 	data["mecha_flags"] = mecha_flags
-	data["internal_damage"] = internal_damage
+	data["cabin_breach"] = has_cabin_breach()
+	data["power_short"] = has_power_short()
+	data["power_fire"] = has_power_fire()
+	data["steering_lost"] = steering_lost()
 	var/list/parts = list()
 	for(var/zone in part_integrity)
 		parts += list(list(
@@ -237,8 +233,6 @@
 			toggle_overclock()
 		if("toggle_overclock_safety")
 			overclock_safety = !overclock_safety
-		if("repair_int_damage")
-			return try_repair_int_damage(usr, params["flag"])
 		if("equip_act")
 			var/obj/item/mecha_parts/mecha_equipment/gear = locate(params["ref"]) in flat_equipment
 			return gear?.ui_act(params["gear_action"], params, ui, state)

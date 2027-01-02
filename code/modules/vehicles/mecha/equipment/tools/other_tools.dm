@@ -243,7 +243,7 @@
 
 /obj/item/mecha_parts/mecha_equipment/repair_droid
 	name = "exosuit repair droid"
-	desc = "Ремонтирует узел с наименьшим процентом прочности. Может устранить разгерметизацию кабины и неисправность терморегулятора."
+	desc = "Ремонтирует узел с наименьшим процентом прочности."
 	icon_state = "repair_droid"
 	energy_drain = 50
 	range = 0
@@ -255,7 +255,6 @@
 	/// Repaired health per second
 	var/health_boost = 0.5
 	var/icon/droid_overlay
-	var/list/repairable_damage = list(MECHA_INT_TEMP_CONTROL,MECHA_CABIN_AIR_BREACH)
 
 /obj/item/mecha_parts/mecha_equipment/repair_droid/Destroy()
 	STOP_PROCESSING(SSobj, src)
@@ -290,32 +289,19 @@
 /obj/item/mecha_parts/mecha_equipment/repair_droid/process(seconds_per_tick)
 	if(!chassis || !active || is_inoperable())
 		return PROCESS_KILL
-	if(!chassis.get_integrity() || (chassis.internal_damage & MECHA_INT_SHORT_CIRCUIT) || !chassis.has_charge(energy_drain))
+	if(!chassis.get_integrity() || !chassis.has_charge(energy_drain))
 		return stop_repairing()
 	var/zone = chassis.most_damaged_part()
-	var/fault
-	for(var/flag in repairable_damage)
-		if(chassis.internal_damage & flag)
-			fault = flag
-			break
-	if(!zone && !fault)
+	if(!zone || !chassis.use_energy(energy_drain))
 		return stop_repairing()
-	var/fix_fault = fault && SPT_PROB(8, seconds_per_tick)
-	if(!zone && !fix_fault)
-		return
-	if(!chassis.use_energy(energy_drain))
-		return stop_repairing()
-	if(fix_fault)
-		chassis.clear_internal_damage(fault)
-	if(zone)
-		var/budget = health_boost * seconds_per_tick
-		while(zone && budget > 0)
-			var/restored = min(budget, chassis.part_capacity[zone] - chassis.part_integrity[zone])
-			chassis.part_integrity[zone] += restored
-			budget -= restored
-			if(budget > 0)
-				zone = chassis.most_damaged_part()
-		chassis.sync_part_integrity()
+	var/budget = health_boost * seconds_per_tick
+	while(zone && budget > 0)
+		var/restored = min(budget, chassis.part_capacity[zone] - chassis.part_integrity[zone])
+		chassis.part_integrity[zone] += restored
+		budget -= restored
+		if(budget > 0)
+			zone = chassis.most_damaged_part()
+	chassis.sync_part_integrity()
 
 /obj/item/mecha_parts/mecha_equipment/repair_droid/proc/stop_repairing()
 	set_active(FALSE)

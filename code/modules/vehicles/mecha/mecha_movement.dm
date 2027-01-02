@@ -94,8 +94,8 @@
 
 	var/olddir = dir
 
-	if(internal_damage & MECHA_INT_CONTROL_LOST)
-		direction = pick(GLOB.alldirs)
+	if(steering_lost())
+		direction = pick(allow_diagonal_movement ? GLOB.alldirs : GLOB.cardinals)
 
 	//only mechs with diagonal movement may move diagonally
 	if(!allow_diagonal_movement && ISDIAGONALDIR(direction))

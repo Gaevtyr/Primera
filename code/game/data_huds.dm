@@ -427,7 +427,7 @@ Diagnostic HUDs!
 		set_hud_image_state(DIAG_BATT_HUD, hud_state = "hudbatt[RoundDiagBar(chargelvl)]")
 
 /obj/vehicle/sealed/mecha/proc/diag_hud_set_mechstat()
-	if(!internal_damage)
+	if(!has_part_warning())
 		set_hud_image_inactive(DIAG_STAT_HUD)
 		return
 

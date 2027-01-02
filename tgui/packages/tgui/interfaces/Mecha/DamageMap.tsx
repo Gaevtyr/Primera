@@ -7,9 +7,9 @@ import type { MainData } from './data';
 const framePrefix = 'data:image/png;base64,';
 
 const effects: Record<string, [string, string]> = {
-  chest: ['Корпус повреждён', 'Попадания в корпус ранят пилота'],
-  head: ['Цикл модулей +25%', 'Цикл модулей +50%'],
-  groin: ['Расход на шаг +50%', 'Нужна сварка снаружи'],
+  chest: ['Корпус повреждён', 'Удары ранят пилота'],
+  head: ['Цикл модулей +25%', 'Сбой прицела, цикл +50%'],
+  groin: ['Замыкание, шаг +50%', 'Нужна сварка снаружи'],
   arm: ['Задержка +50%', 'Рука отключена'],
   leg: ['Время шага +25%', 'Время шага +50%'],
 };
@@ -63,7 +63,18 @@ export function DamageMap() {
 
   const readouts: Readout[] = data.parts.map(
     ({ zone, name, integrity, severity, hp, max_hp }) => {
-      const effect = effects[zone.replace(/^[lr]_/, '')]?.[severity - 1];
+      let effect = effects[zone.replace(/^[lr]_/, '')]?.[severity - 1];
+      if (zone === 'chest' && data.enclosed && severity === 1) {
+        effect = data.cabin_breach
+          ? 'Пробоина, нет охлаждения'
+          : 'Нет терморегуляции';
+      }
+      if (zone === 'groin' && data.power_fire) {
+        effect = 'Пожар в кабине';
+      }
+      if (zone.endsWith('_leg') && data.steering_lost) {
+        effect = 'Случайное направление';
+      }
       return {
         zone,
         name,

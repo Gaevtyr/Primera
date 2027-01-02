@@ -88,12 +88,6 @@
 
 	var/max_temperature = 25000
 
-	/// Bitflags for internal damage
-	var/internal_damage = NONE
-	/// % chance for internal damage to occur
-	var/internal_damage_probability = 20
-	/// List of possibly dealt internal damage for this mech type
-	var/possible_int_damage = MECHA_INT_FIRE|MECHA_INT_TEMP_CONTROL|MECHA_CABIN_AIR_BREACH|MECHA_INT_CONTROL_LOST|MECHA_INT_SHORT_CIRCUIT
 	/// Minimum hit to damage attached equipment. Structural HP always absorbs the hit.
 	var/component_damage_threshold = 10
 
@@ -176,7 +170,7 @@
 	var/overclock_coeff = 1.5
 	/// Current leg actuator temperature. Increases when overloaded, decreases when not.
 	var/overclock_temp = 0
-	/// Temperature threshold at which actuators may start causing internal damage
+	/// Temperature threshold at which actuators may damage the chassis
 	var/overclock_temp_danger = 15
 	/// Whether the mech has an option to enable safe overclocking
 	var/overclock_safety_available = FALSE
@@ -559,14 +553,14 @@
 	var/obj/item/mecha_parts/mecha_equipment/air_tank/module = locate(/obj/item/mecha_parts/mecha_equipment/air_tank) in equip_by_category[MECHA_UTILITY]
 	return module && !module.is_broken() ? module.internal_tank : null
 
-//processing internal damage, temperature, air regulation, alert updates, lights power use.
+/// Process faults caused by damaged parts, cabin air, occupants and power consumption.
 /obj/vehicle/sealed/mecha/process(seconds_per_tick)
 	if(overclock_mode || overclock_temp > 0)
 		process_overclock_effects(seconds_per_tick)
-	if(internal_damage)
-		process_internal_damage_effects(seconds_per_tick)
-	if(cabin_sealed && !power_failed)
+	if(cabin_sealed)
 		process_cabin_air(seconds_per_tick)
+	if(has_power_short() && get_charge())
+		drain_short_circuit(seconds_per_tick)
 	if(length(occupants))
 		process_occupants(seconds_per_tick)
 	process_constant_power_usage(seconds_per_tick)
@@ -589,36 +583,32 @@
 	var/damage_chance = 100 * ((overclock_temp - overclock_temp_danger) / (overclock_temp_danger * 2))
 	if(SPT_PROB(damage_chance, seconds_per_tick))
 		do_sparks(5, TRUE, src)
-		try_deal_internal_damage(damage_chance)
 		take_damage(seconds_per_tick, BURN, 0, 0)
 
-/obj/vehicle/sealed/mecha/proc/process_internal_damage_effects(seconds_per_tick)
-	if(internal_damage & MECHA_INT_FIRE)
-		if(!(internal_damage & MECHA_INT_TEMP_CONTROL) && SPT_PROB(2.5, seconds_per_tick))
-			clear_internal_damage(MECHA_INT_FIRE)
-		if(cabin_air && cabin_sealed && cabin_air.return_volume()>0)
-			if(cabin_air.return_pressure() > (PUMP_DEFAULT_PRESSURE * 30) && !(internal_damage & MECHA_CABIN_AIR_BREACH))
-				set_internal_damage(MECHA_CABIN_AIR_BREACH)
-			cabin_air.temperature = min(6000+T0C, cabin_air.temperature+rand(5,7.5)*seconds_per_tick)
-			if(cabin_air.return_temperature() > max_temperature/2)
-				take_damage(seconds_per_tick*2/round(max_temperature/cabin_air.return_temperature(),0.1), BURN, 0, 0)
+/// A short draws current and degrades finite cells, without consuming more than the remaining charge.
+/obj/vehicle/sealed/mecha/proc/drain_short_circuit(seconds_per_tick)
+	var/drain = min(get_charge(), 0.005 * STANDARD_CELL_CHARGE * seconds_per_tick)
+	if(drain <= 0 || !use_energy(drain))
+		return
+	spark_system?.start()
+	if(!istype(cell, /obj/item/stock_parts/power_store/cell/infinite))
+		cell.maxcharge = max(cell.charge, cell.maxcharge - drain)
 
-	if(internal_damage & MECHA_CABIN_AIR_BREACH && cabin_air && cabin_sealed) //remove some air from cabin_air
+/obj/vehicle/sealed/mecha/proc/process_cabin_air(seconds_per_tick)
+	if(!cabin_sealed || !cabin_air || cabin_air.return_volume() <= 0)
+		return
+	var/burning = has_power_fire()
+	if(burning)
+		cabin_air.temperature = min(6000 + T0C, cabin_air.temperature + rand(5, 7.5) * seconds_per_tick)
+		if(cabin_air.temperature > max_temperature / 2)
+			damage_part(BODY_ZONE_PRECISE_GROIN, seconds_per_tick * 2 * cabin_air.temperature / max_temperature)
+	if(has_cabin_breach())
 		var/datum/gas_mixture/leaked_gas = cabin_air.remove_ratio(SPT_PROB_RATE(0.05, seconds_per_tick))
 		if(loc)
 			loc.assume_air(leaked_gas)
 		else
 			qdel(leaked_gas)
-
-	if(internal_damage & MECHA_INT_SHORT_CIRCUIT && get_charge())
-		spark_system.start()
-		var/damage_energy_consumption = 0.005 * STANDARD_CELL_CHARGE * seconds_per_tick
-		use_energy(damage_energy_consumption)
-		if(!istype(cell, /obj/item/stock_parts/power_store/cell/infinite))
-			cell.maxcharge -= min(damage_energy_consumption, cell.maxcharge)
-
-/obj/vehicle/sealed/mecha/proc/process_cabin_air(seconds_per_tick)
-	if(!(internal_damage & MECHA_INT_TEMP_CONTROL) && cabin_air && cabin_air.return_volume() > 0)
+	if(!burning && !power_failed && !part_severity(BODY_ZONE_CHEST))
 		var/heat_capacity = cabin_air.heat_capacity()
 		var/required_energy = abs(T20C - cabin_air.temperature) * heat_capacity
 		required_energy = min(required_energy, 1000)
@@ -703,8 +693,13 @@
 	var/dir_to_target = get_dir(src,target)
 	if(!(mecha_flags & OMNIDIRECTIONAL_ATTACKS) && dir_to_target && !(dir_to_target & dir))//wrong direction
 		return
-	if(internal_damage & MECHA_INT_CONTROL_LOST)
-		target = pick(view(3,target))
+	if(part_severity(BODY_ZONE_HEAD) == 2)
+		// Keep close attacks adjacent and scatter ranged attacks around their intended target.
+		var/list/targets = Adjacent(target) ? oview(1, src) : view(3, target)
+		targets -= src
+		if(!length(targets))
+			return
+		target = pick(targets)
 	var/mob/living/livinguser = user
 	var/control_flags = mecha_control_flags(livinguser)
 	if(!(control_flags & (VEHICLE_CONTROL_EQUIPMENT | VEHICLE_CONTROL_MELEE)))
@@ -738,8 +733,6 @@
 		return
 	if(on_cooldown || !adjacent)
 		return
-	if(internal_damage & MECHA_INT_CONTROL_LOST)
-		target = pick(oview(1,src))
 
 	if(!has_charge(melee_energy_drain))
 		return
