@@ -4,7 +4,7 @@
 	icon_state = "gygax"
 	base_icon_state = "gygax"
 	movedelay = 3
-	max_integrity = 299
+	max_integrity = 250
 	accesses = list(ACCESS_MECH_SCIENCE, ACCESS_MECH_SECURITY)
 	armor_type = /datum/armor/mecha_gygax
 	max_temperature = 25000
@@ -39,7 +39,7 @@
 	ui_theme = "syndicate"
 	icon_state = "darkgygax"
 	base_icon_state = "darkgygax"
-	max_integrity = 356
+	max_integrity = 300
 	armor_type = /datum/armor/gygax_dark
 	max_temperature = 35000
 	overclock_coeff = 2

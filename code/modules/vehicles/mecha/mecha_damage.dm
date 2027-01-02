@@ -135,7 +135,7 @@
 
 /// Subtypes inherit their chassis distribution unless their role calls for a different one.
 /obj/vehicle/sealed/mecha/proc/initialize_parts()
-	set_part_capacities(hull = 84, targeting = 38, power = 53, arm = 45, leg = 45)
+	set_part_capacities(hull = 28, targeting = 10, power = 14, arm = 12, leg = 12)
 
 /// Nominal HP per part. Scale to the actual chassis maximum and put rounding differences in the hull.
 /obj/vehicle/sealed/mecha/proc/set_part_capacities(hull, targeting, power, arm, leg)
@@ -160,66 +160,66 @@
 
 // Loaders protect the manipulators. The pressurised Mk II shifts extra HP into the cabin.
 /obj/vehicle/sealed/mecha/ripley/initialize_parts()
-	set_part_capacities(hull = 44, targeting = 18, power = 33, arm = 43, leg = 30)
+	set_part_capacities(hull = 44, targeting = 14, power = 26, arm = 34, leg = 24)
 
 /obj/vehicle/sealed/mecha/ripley/mk2/initialize_parts()
-	set_part_capacities(hull = 76, targeting = 20, power = 38, arm = 45, leg = 35)
+	set_part_capacities(hull = 76, targeting = 16, power = 30, arm = 36, leg = 28)
 
 /obj/vehicle/sealed/mecha/ripley/paddy/initialize_parts()
-	set_part_capacities(hull = 70, targeting = 30, power = 35, arm = 35, leg = 45)
+	set_part_capacities(hull = 70, targeting = 24, power = 28, arm = 28, leg = 36)
 
 /obj/vehicle/sealed/mecha/ripley/mining/initialize_parts()
-	set_part_capacities(hull = 40, targeting = 20, power = 30, arm = 40, leg = 35)
+	set_part_capacities(hull = 40, targeting = 16, power = 24, arm = 32, leg = 28)
 
 /obj/vehicle/sealed/mecha/ripley/cargo/initialize_parts()
-	set_part_capacities(hull = 20, targeting = 10, power = 15, arm = 23, leg = 15)
+	set_part_capacities(hull = 20, targeting = 8, power = 12, arm = 18, leg = 12)
 
 /obj/vehicle/sealed/mecha/ripley/deathripley/initialize_parts()
-	set_part_capacities(hull = 54, targeting = 20, power = 18, arm = 48, leg = 25)
+	set_part_capacities(hull = 54, targeting = 16, power = 14, arm = 38, leg = 20)
 
 // Tracked mining and medical response depend on mobility.
 /obj/vehicle/sealed/mecha/clarke/initialize_parts()
-	set_part_capacities(hull = 60, targeting = 23, power = 40, arm = 40, leg = 48)
+	set_part_capacities(hull = 60, targeting = 18, power = 32, arm = 32, leg = 38)
 
 /obj/vehicle/sealed/mecha/odysseus/initialize_parts()
-	set_part_capacities(hull = 40, targeting = 15, power = 25, arm = 19, leg = 30)
+	set_part_capacities(hull = 40, targeting = 12, power = 20, arm = 15, leg = 24)
 
 /obj/vehicle/sealed/mecha/vim/initialize_parts()
-	set_part_capacities(hull = 18, targeting = 8, power = 13, arm = 0, leg = 10)
+	set_part_capacities(hull = 18, targeting = 6, power = 10, arm = 0, leg = 8)
 
 /obj/vehicle/sealed/mecha/honker/initialize_parts()
-	set_part_capacities(hull = 36, targeting = 15, power = 25, arm = 25, leg = 20)
+	set_part_capacities(hull = 36, targeting = 12, power = 20, arm = 20, leg = 16)
 
 /obj/vehicle/sealed/mecha/honker/dark/initialize_parts()
-	set_part_capacities(hull = 80, targeting = 33, power = 48, arm = 53, leg = 45)
+	set_part_capacities(hull = 80, targeting = 26, power = 38, arm = 42, leg = 36)
 
 /obj/vehicle/sealed/mecha/reticence/initialize_parts()
-	set_part_capacities(hull = 26, targeting = 13, power = 25, arm = 15, leg = 25)
+	set_part_capacities(hull = 26, targeting = 10, power = 20, arm = 12, leg = 20)
 
 // Light security chassis favour movement. Heavy combat chassis protect the cockpit and weapons.
 /obj/vehicle/sealed/mecha/gygax/initialize_parts()
-	set_part_capacities(hull = 60, targeting = 31, power = 44, arm = 38, leg = 44)
+	set_part_capacities(hull = 60, targeting = 25, power = 35, arm = 30, leg = 35)
 
 /obj/vehicle/sealed/mecha/gygax/dark/initialize_parts()
-	set_part_capacities(hull = 78, targeting = 38, power = 50, arm = 45, leg = 50)
+	set_part_capacities(hull = 78, targeting = 30, power = 40, arm = 36, leg = 40)
 
 /obj/vehicle/sealed/mecha/durand/initialize_parts()
-	set_part_capacities(hull = 140, targeting = 50, power = 75, arm = 63, leg = 69)
+	set_part_capacities(hull = 140, targeting = 40, power = 60, arm = 50, leg = 55)
 
 /obj/vehicle/sealed/mecha/marauder/initialize_parts()
-	set_part_capacities(hull = 150, targeting = 63, power = 75, arm = 81, leg = 69)
+	set_part_capacities(hull = 150, targeting = 50, power = 60, arm = 65, leg = 55)
 
 /obj/vehicle/sealed/mecha/marauder/mauler/initialize_parts()
-	set_part_capacities(hull = 150, targeting = 50, power = 75, arm = 94, leg = 63)
+	set_part_capacities(hull = 150, targeting = 40, power = 60, arm = 75, leg = 50)
 
 /obj/vehicle/sealed/mecha/marauder/seraph/initialize_parts()
-	set_part_capacities(hull = 170, targeting = 88, power = 75, arm = 81, leg = 75)
+	set_part_capacities(hull = 170, targeting = 70, power = 60, arm = 65, leg = 60)
 
 /obj/vehicle/sealed/mecha/phazon/initialize_parts()
-	set_part_capacities(hull = 50, targeting = 25, power = 63, arm = 25, leg = 38)
+	set_part_capacities(hull = 50, targeting = 20, power = 50, arm = 20, leg = 30)
 
 /obj/vehicle/sealed/mecha/savannah_ivanov/initialize_parts()
-	set_part_capacities(hull = 150, targeting = 50, power = 75, arm = 69, leg = 75)
+	set_part_capacities(hull = 150, targeting = 40, power = 60, arm = 55, leg = 60)
 
 /obj/vehicle/sealed/mecha/proc/part_percent(zone)
 	return round(100 * part_integrity[zone] / part_capacity[zone], 0.1)
@@ -230,11 +230,14 @@
 		part_integrity[zone] = round(part_capacity[zone] * fraction, DAMAGE_PRECISION)
 	sync_part_integrity()
 
-/// Publish the sum to the engine, health overlays and TGUI. Never subtract a hit twice.
+/// The power bus contributes HP only while the chassis survives. Equipment has its own HP.
 /obj/vehicle/sealed/mecha/proc/sync_part_integrity()
 	var/total = 0
 	for(var/zone in part_integrity)
-		total += part_integrity[zone]
+		if(zone != BODY_ZONE_PRECISE_GROIN)
+			total += part_integrity[zone]
+	if(total > 0)
+		total += part_integrity[BODY_ZONE_PRECISE_GROIN]
 	update_integrity(round(total, DAMAGE_PRECISION))
 	diag_hud_set_mechhealth()
 
@@ -291,13 +294,13 @@
 /obj/vehicle/sealed/mecha/proc/damaged_step_cost()
 	return step_energy_drain * (1 + 0.5 * part_severity(BODY_ZONE_PRECISE_GROIN))
 
-/// Called once on the transition from one functioning part to none.
+/// Called once when the last structural part fails, even if the power bus is intact.
 /obj/vehicle/sealed/mecha/proc/on_last_part_destroyed(damage_flag)
 	atom_destruction(damage_flag)
 
 /// Only warn on a threshold crossing, even if a hit takes the part straight to zero.
 /obj/vehicle/sealed/mecha/proc/damage_part(zone, damage, damage_flag)
-	if(!part_integrity[zone] || damage <= 0)
+	if(!get_integrity() || !part_integrity[zone] || damage <= 0)
 		return
 	var/old_severity = part_severity(zone)
 	part_integrity[zone] = max(0, round(part_integrity[zone] - damage, DAMAGE_PRECISION))

@@ -4,7 +4,7 @@
 	icon_state = "reticence"
 	base_icon_state = "reticence"
 	movedelay = 1
-	max_integrity = 144
+	max_integrity = 120
 	armor_type = /datum/armor/mecha_reticence
 	max_temperature = 15000
 	force = 30

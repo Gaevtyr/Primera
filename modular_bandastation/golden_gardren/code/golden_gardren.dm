@@ -9,7 +9,7 @@
 	base_icon_state = "golden_gardren"
 	SET_BASE_PIXEL(-16, 0)
 	movedelay = 3
-	max_integrity = 1186
+	max_integrity = 1000
 	armor_type = /datum/armor/mecha_golden_gardren
 	force = 45
 	max_occupants = 2

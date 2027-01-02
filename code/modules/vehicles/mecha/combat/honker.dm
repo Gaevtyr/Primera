@@ -5,7 +5,7 @@
 	icon_state = "honker"
 	base_icon_state = "honker"
 	movedelay = 3
-	max_integrity = 166
+	max_integrity = 140
 	force = 30
 	armor_type = /datum/armor/mecha_honker
 	max_temperature = 25000
@@ -46,7 +46,7 @@
 	name = "\improper Dark H.O.N.K"
 	ui_theme = "syndicate"
 	icon_state = "darkhonker"
-	max_integrity = 357
+	max_integrity = 300
 	armor_type = /datum/armor/honker_dark
 	max_temperature = 35000
 	accesses = list(ACCESS_SYNDICATE)
