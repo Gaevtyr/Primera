@@ -629,7 +629,7 @@
 
 /datum/unit_test/mecha_cable_repair/Run()
 	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
-	var/mob/living/carbon/human/consistent/user = EASY_ALLOCATE()
+	var/mob/living/carbon/human/consistent/slow/user = EASY_ALLOCATE()
 	var/obj/item/mecha_parts/mecha_equipment/hydraulic_clamp/module = EASY_ALLOCATE()
 	module.attach(mech)
 	var/obj/item/stack/cable_coil/cable = EASY_ALLOCATE()
