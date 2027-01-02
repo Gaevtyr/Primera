@@ -109,7 +109,16 @@
 	set_part_capacities(hull = 150, targeting = 40, power = 60, arm = 55, leg = 60)
 
 /obj/vehicle/sealed/mecha/proc/part_percent(zone)
-	return round(100 * part_integrity[zone] / part_capacity[zone], 0.1)
+	return 100 * part_integrity[zone] / part_capacity[zone]
+
+/// Match the damage map without rounding a functioning part down to zero.
+/obj/vehicle/sealed/mecha/proc/part_percent_text(zone)
+	var/percent = part_percent(zone)
+	if(percent > 0 && percent < 1)
+		return "&lt;1%"
+	if(percent > 99 && percent < 100)
+		return "&gt;99%"
+	return "[round(percent, 1)]%"
 
 /// Initial wear affects the whole frame, unlike a hit on a single part.
 /obj/vehicle/sealed/mecha/proc/set_starting_condition(fraction)
@@ -142,7 +151,7 @@
 /obj/vehicle/sealed/mecha/proc/on_power_failure()
 	if(overclock_mode)
 		toggle_overclock(FALSE)
-	if(mecha_flags & LIGHTS_ON)
+	if(light_on || (mecha_flags & LIGHTS_ON))
 		toggle_lights(FALSE)
 	for(var/obj/item/mecha_parts/mecha_equipment/module in flat_equipment)
 		module.deactivate_module()

@@ -43,6 +43,15 @@
 	initialize_passenger_action_type(/datum/action/vehicle/sealed/mecha/mech_toggle_phasing)
 	initialize_passenger_action_type(/datum/action/vehicle/sealed/mecha/mech_switch_damtype)
 
+/obj/vehicle/sealed/mecha/phazon/on_power_failure()
+	. = ..()
+	phasing = FALSE
+	for(var/mob/occupant as anything in occupants)
+		var/datum/action/action = LAZYACCESSASSOC(occupant_actions, occupant, /datum/action/vehicle/sealed/mecha/mech_toggle_phasing)
+		if(action)
+			action.button_icon_state = "mech_phasing_off"
+			action.build_all_button_icons()
+
 /obj/vehicle/sealed/mecha/phazon/CanPassThrough(atom/blocker, movement_dir, blocker_opinion)
 	if(!phasing || get_charge() <= phasing_energy_drain || throwing)
 		return ..()

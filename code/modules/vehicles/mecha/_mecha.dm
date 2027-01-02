@@ -473,7 +473,7 @@
 		. += span_notice("Выберите повреждённую часть и примените сварочный аппарат для ремонта узла.")
 		for(var/zone in part_integrity)
 			if(part_integrity[zone] < part_capacity[zone])
-				. += span_warning("[part_name(zone)]: [part_percent(zone)]%.")
+				. += span_warning("[part_name(zone)]: [part_percent_text(zone)].")
 		if(servo)
 			. += span_notice("Servo reduces movement power usage by [100 - round(100 / servo.rating)]%")
 		else
@@ -667,10 +667,7 @@
 
 /obj/vehicle/sealed/mecha/proc/process_constant_power_usage(seconds_per_tick)
 	if(mecha_flags & LIGHTS_ON && !use_energy(light_power_drain * seconds_per_tick))
-		mecha_flags &= ~LIGHTS_ON
-		set_light_on(mecha_flags & LIGHTS_ON)
-		playsound(src,'sound/machines/clockcult/brass_skewer.ogg', 40, TRUE)
-		log_message("Toggled lights off due to the lack of power.", LOG_MECHA)
+		toggle_lights(FALSE)
 
 /// Called when a driver clicks somewhere. Handles everything like equipment, punches, etc.
 /obj/vehicle/sealed/mecha/proc/on_mouseclick(mob/user, atom/target, list/modifiers)
@@ -869,8 +866,8 @@
 	SIGNAL_HANDLER
 	if(mecha_flags & HAS_LIGHTS)
 		visible_message(span_danger("[src]'s lights burn out!"))
+		toggle_lights(FALSE)
 		mecha_flags &= ~HAS_LIGHTS
-	set_light_on(FALSE)
 	for(var/occupant in occupants)
 		remove_action_type_from_mob(/datum/action/vehicle/sealed/mecha/mech_toggle_lights, occupant)
 	return COMPONENT_BLOCK_LIGHT_EATER
@@ -878,7 +875,7 @@
 /obj/vehicle/sealed/mecha/on_saboteur(datum/source, disrupt_duration)
 	. = ..()
 	if((mecha_flags & HAS_LIGHTS) && light_on)
-		set_light_on(FALSE)
+		toggle_lights(FALSE)
 		return TRUE
 
 /// Apply corresponding accesses
@@ -943,12 +940,18 @@
 		if(user)
 			balloon_alert(user, "mech has no lights!")
 		return
-	if(!(mecha_flags & LIGHTS_ON) && (power_failed || get_charge() < power_to_energy(light_power_drain, scheduler = SSobj)))
+	var/enabled = isnull(forced_state) ? !(mecha_flags & LIGHTS_ON) : forced_state
+	if(enabled && (power_failed || get_charge() < power_to_energy(light_power_drain, scheduler = SSobj)))
 		if(user)
 			balloon_alert(user, "no power for lights!")
 		return
-	mecha_flags ^= LIGHTS_ON
-	set_light_on(mecha_flags & LIGHTS_ON)
+	if(enabled == !!(mecha_flags & LIGHTS_ON) && enabled == !!light_on)
+		return
+	set_light_on(enabled)
+	if(light_on)
+		mecha_flags |= LIGHTS_ON
+	else
+		mecha_flags &= ~LIGHTS_ON
 	playsound(src,'sound/machines/clockcult/brass_skewer.ogg', 40, TRUE)
 	log_message("Toggled lights [(mecha_flags & LIGHTS_ON)?"on":"off"].", LOG_MECHA)
 	for(var/mob/occupant as anything in occupants)

@@ -10,6 +10,15 @@ import {
 import { useBackend } from '../../backend';
 import type { MainData } from './data';
 
+function hullStatus(data: MainData, hull: number) {
+  if (hull === 2) return 'Пилот уязвим';
+  if (!data.enclosed) return hull ? 'Повреждён' : 'Открытая кабина';
+  if (data.cabin_breach) {
+    return data.cabin_sealed ? 'Утечка воздуха' : 'Пробоина';
+  }
+  return hull ? 'Терморегулятор отключён' : 'Исправен';
+}
+
 function getStatus(data: MainData) {
   const severity = (zone: MainData['parts'][number]['zone']) =>
     data.parts.find((part) => part.zone === zone)?.severity ?? 0;
@@ -21,15 +30,7 @@ function getStatus(data: MainData) {
     [
       'Корпус',
       data.cabin_breach ? 2 : hull,
-      !data.enclosed
-        ? ['Открытая кабина', 'Повреждён', 'Пилот уязвим'][hull]
-        : data.cabin_breach
-          ? data.cabin_sealed
-            ? 'Утечка воздуха'
-            : 'Пробоина'
-          : hull
-            ? 'Терморегулятор отключён'
-            : 'Исправен',
+      hullStatus(data, hull),
     ],
     [
       'Питание',

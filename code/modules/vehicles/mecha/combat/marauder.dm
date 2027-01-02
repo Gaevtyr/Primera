@@ -72,8 +72,27 @@
 	update_part_values()
 
 /obj/vehicle/sealed/mecha/marauder/remove_occupant(mob/driver)
+	if(zoom_mode)
+		set_zoom_mode(FALSE)
+	return ..()
+
+/obj/vehicle/sealed/mecha/marauder/on_power_failure()
 	. = ..()
-	zoom_mode = FALSE
+	if(zoom_mode)
+		set_zoom_mode(FALSE)
+
+/obj/vehicle/sealed/mecha/marauder/proc/set_zoom_mode(enabled)
+	zoom_mode = enabled
+	for(var/mob/occupant as anything in occupants)
+		var/datum/action/action = LAZYACCESSASSOC(occupant_actions, occupant, /datum/action/vehicle/sealed/mecha/mech_zoom)
+		if(!action)
+			continue
+		action.button_icon_state = enabled ? "mech_zoom_on" : "mech_zoom_off"
+		action.build_all_button_icons()
+		if(enabled)
+			occupant.client?.view_size.setTo(4.5)
+		else
+			occupant.client?.view_size.resetToDefault()
 
 /obj/vehicle/sealed/mecha/marauder/can_move(direction)
 	. = ..()
@@ -128,16 +147,11 @@
 	if(!owner.client || !chassis || !(owner in chassis.occupants))
 		return
 	var/obj/vehicle/sealed/mecha/marauder/maradeur = chassis
-	maradeur.zoom_mode = !maradeur.zoom_mode
-	button_icon_state = "mech_zoom_[maradeur.zoom_mode ? "on" : "off"]"
+	maradeur.set_zoom_mode(!maradeur.zoom_mode)
 	maradeur.log_message("Toggled zoom mode.", LOG_MECHA)
 	to_chat(owner, "[icon2html(maradeur, owner)]<font color='[maradeur.zoom_mode ? "blue" : "red"]'>Zoom mode [maradeur.zoom_mode ? "en" : "dis"]abled.</font>")
 	if(maradeur.zoom_mode)
-		owner.client.view_size.setTo(4.5)
 		SEND_SOUND(owner, sound('sound/vehicles/mecha/imag_enh.ogg', volume=50))
-	else
-		owner.client.view_size.resetToDefault()
-	build_all_button_icons()
 
 /obj/vehicle/sealed/mecha/marauder/seraph
 	desc = "Heavy-duty, command-type exosuit. This is a custom model, utilized only by high-ranking military personnel."

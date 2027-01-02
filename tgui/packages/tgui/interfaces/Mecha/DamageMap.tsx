@@ -24,7 +24,7 @@ export function integrityColor(percent: number | null) {
 
 const scale = [0, 25, 50, 75, 100].map(integrityColor).join(', ');
 
-function percentText(value: number | null) {
+export function percentText(value: number | null) {
   if (value === null) return '—';
   if (value > 0 && value < 1) return '<1%';
   if (value > 99 && value < 100) return '>99%';
@@ -64,6 +64,11 @@ export function DamageMap() {
   const readouts: Readout[] = data.parts.map(
     ({ zone, name, integrity, severity, hp, max_hp }) => {
       let effect = effects[zone.replace(/^[lr]_/, '')]?.[severity - 1];
+      if (zone === 'chest' && severity === 2 && data.cabin_breach) {
+        effect = data.cabin_sealed
+          ? 'Пилот уязвим, утечка воздуха'
+          : 'Пилот уязвим, пробоина';
+      }
       if (zone === 'chest' && data.enclosed && severity === 1) {
         effect = data.cabin_breach
           ? 'Пробоина, нет охлаждения'
