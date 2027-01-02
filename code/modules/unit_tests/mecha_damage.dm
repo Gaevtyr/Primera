@@ -605,6 +605,26 @@
 	var/obj/vehicle/sealed/mecha/golden_gardren/combined = EASY_ALLOCATE()
 	for(var/zone in combined.part_capacity)
 		TEST_ASSERT_EQUAL(combined.part_capacity[zone], golden.part_capacity[zone] + gardren.part_capacity[zone], "Combined capacity mismatch for [zone]")
+
+	// At 260 HP, the last tenth of hull HP falls below 0.05%.
+	var/mob/living/carbon/human/consistent/user = EASY_ALLOCATE()
+	combined.mecha_flags |= PANEL_OPEN
+	combined.damage_part(BODY_ZONE_CHEST, combined.part_capacity[BODY_ZONE_CHEST] - DAMAGE_PRECISION)
+	TEST_ASSERT_EQUAL(combined.part_severity(BODY_ZONE_CHEST), 1, "Last fraction of HP counted as destroyed")
+	var/list/data = combined.ui_data(user)
+	var/list/hull
+	for(var/list/part as anything in data["parts"])
+		if(part["zone"] == BODY_ZONE_CHEST)
+			hull = part
+			break
+	TEST_ASSERT_NOTNULL(hull, "Expected hull diagnostics")
+	TEST_ASSERT(hull["integrity"] > 0 && hull["integrity"] < 1, "Diagnostics rounded a live hull to zero")
+	TEST_ASSERT_EQUAL(hull["hp"], DAMAGE_PRECISION, "Diagnostics changed the remaining HP")
+	TEST_ASSERT(findtext(jointext(combined.examine(user), " "), "Корпус: &lt;1%"), "Examine did not distinguish fractional HP")
+	combined.damage_part(BODY_ZONE_CHEST, DAMAGE_PRECISION)
+	TEST_ASSERT_EQUAL(combined.part_percent_text(BODY_ZONE_CHEST), "0%", "Destroyed hull must show zero")
+	TEST_ASSERT_EQUAL(combined.part_severity(BODY_ZONE_CHEST), 2, "Destroyed hull did not expose pilot")
+
 	var/obj/vehicle/sealed/mecha/durand/durand = EASY_ALLOCATE()
 	TEST_ASSERT_EQUAL(durand.max_integrity, 450, "Unexpected Durand HP")
 	TEST_ASSERT_EQUAL(durand.part_capacity[BODY_ZONE_CHEST], 140, "Unexpected Durand hull capacity")
@@ -786,19 +806,3 @@
 	TEST_ASSERT_EQUAL(zoom.button_icon_state, "mech_zoom_off", "Zoom button remained on")
 	marauder.repair_part(BODY_ZONE_PRECISE_GROIN)
 	TEST_ASSERT(!marauder.zoom_mode && zoom.IsAvailable() && marauder.can_move(NORTH), "Repair restarted zoom or left controls locked")
-
-/datum/unit_test/mecha_fractional_health/Run()
-	var/obj/vehicle/sealed/mecha/golden_gardren/mech = EASY_ALLOCATE()
-	var/mob/living/carbon/human/consistent/user = EASY_ALLOCATE()
-	mech.mecha_flags |= PANEL_OPEN
-	mech.damage_part(BODY_ZONE_CHEST, mech.part_capacity[BODY_ZONE_CHEST] - DAMAGE_PRECISION)
-	TEST_ASSERT_EQUAL(mech.part_severity(BODY_ZONE_CHEST), 1, "Last fraction of HP counted as destroyed")
-	var/list/data = mech.ui_data(user)
-	var/list/hull = data["parts"][1]
-	TEST_ASSERT_EQUAL(hull["zone"], BODY_ZONE_CHEST, "Expected hull diagnostics")
-	TEST_ASSERT(hull["integrity"] > 0 && hull["integrity"] < 1, "Diagnostics rounded a live hull to zero")
-	TEST_ASSERT_EQUAL(hull["hp"], DAMAGE_PRECISION, "Diagnostics changed the remaining HP")
-	TEST_ASSERT(findtext(jointext(mech.examine(user), " "), "Корпус: &lt;1%"), "Examine did not distinguish fractional HP")
-	mech.damage_part(BODY_ZONE_CHEST, DAMAGE_PRECISION)
-	TEST_ASSERT_EQUAL(mech.part_percent_text(BODY_ZONE_CHEST), "0%", "Destroyed hull must show zero")
-	TEST_ASSERT_EQUAL(mech.part_severity(BODY_ZONE_CHEST), 2, "Destroyed hull did not expose pilot")
