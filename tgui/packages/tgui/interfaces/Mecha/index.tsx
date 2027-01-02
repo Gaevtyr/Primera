@@ -65,22 +65,24 @@ export const Content = (props) => {
               title={name}
               buttons={
                 <>
-                  <Button
-                    icon={showParts ? 'eye' : 'heart-pulse'}
-                    color={
-                      hasFailure
-                        ? 'bad'
-                        : damaged.length
-                          ? 'average'
-                          : undefined
-                    }
-                    tooltip={
-                      showParts ? 'Вид экзокостюма' : 'Диагностика узлов'
-                    }
-                    onClick={() => setShowParts(!showParts)}
-                  >
-                    {showParts ? 'Вид' : `Узлы ${damaged.length || ''}`}
-                  </Button>
+                  {!!data.scanmod_rating && (
+                    <Button
+                      icon={showParts ? 'eye' : 'heart-pulse'}
+                      color={
+                        hasFailure
+                          ? 'bad'
+                          : damaged.length
+                            ? 'average'
+                            : undefined
+                      }
+                      tooltip={
+                        showParts ? 'Вид экзокостюма' : 'Диагностика узлов'
+                      }
+                      onClick={() => setShowParts(!showParts)}
+                    >
+                      {showParts ? 'Вид' : `Узлы ${damaged.length || ''}`}
+                    </Button>
+                  )}
                   <Button
                     icon="edit"
                     tooltip="Rename"
@@ -101,7 +103,7 @@ export const Content = (props) => {
             >
               <Stack fill vertical>
                 <Stack.Item>
-                  {showParts ? (
+                  {data.scanmod_rating && showParts ? (
                     <DamageMap />
                   ) : (
                     <ByondUi

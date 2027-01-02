@@ -570,3 +570,96 @@
 	upgraded.copy_part_condition(loader)
 	TEST_ASSERT_EQUAL(upgraded.part_percent(BODY_ZONE_L_ARM), 50, "Upgrading changed the damaged arm percentage")
 	TEST_ASSERT_EQUAL(upgraded.part_integrity[BODY_ZONE_R_LEG], 0, "Upgrade revived a failed leg")
+
+/// High penetration used to trigger a second, independent melee chain on a passenger.
+/datum/unit_test/mecha_hull_attackby/Run()
+	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
+	var/mob/living/carbon/human/consistent/pilot = EASY_ALLOCATE()
+	var/mob/living/carbon/human/consistent/attacker = EASY_ALLOCATE()
+	var/obj/item/crowbar/weapon = EASY_ALLOCATE()
+	pilot.forceMove(mech)
+	mech.add_occupant(pilot, VEHICLE_CONTROL_DRIVE, TRUE)
+	attacker.put_in_active_hand(weapon)
+	weapon.armour_penetration = 200
+	weapon.force = 10
+	attacker.zone_selected = BODY_ZONE_CHEST
+	mech.attackby(weapon, attacker, list(), list())
+	var/hit = mech.max_integrity - mech.get_integrity()
+	TEST_ASSERT(hit > 0 && mech.part_integrity[BODY_ZONE_CHEST] > 0, "Expected a nonlethal hull hit")
+	TEST_ASSERT_EQUAL(pilot.get_brute_loss(), 0, "Intact hull let a weapon through")
+	mech.damage_part(BODY_ZONE_CHEST, mech.part_integrity[BODY_ZONE_CHEST] - 1)
+	mech.attackby(weapon, attacker, list(), list())
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_CHEST], 0, "Weapon did not break the hull")
+	TEST_ASSERT_EQUAL(pilot.get_brute_loss(), 0, "Breaking hit also struck the pilot")
+	attacker.zone_selected = BODY_ZONE_L_ARM
+	mech.damage_part(BODY_ZONE_L_ARM, mech.max_integrity)
+	mech.attackby(weapon, attacker, list(), list())
+	TEST_ASSERT_EQUAL(pilot.get_brute_loss(), 0, "Aimed arm hit reached the pilot")
+	attacker.zone_selected = BODY_ZONE_CHEST
+	mech.attackby(weapon, attacker, list(), list())
+	TEST_ASSERT_EQUAL(round(pilot.get_brute_loss(), DAMAGE_PRECISION), round(hit, DAMAGE_PRECISION), "Expected one exposed pilot hit")
+
+/datum/unit_test/mecha_animal_damage/Run()
+	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
+	var/mob/living/simple_animal/hostile/ooze/animal = EASY_ALLOCATE()
+	animal.environment_smash = ENVIRONMENT_SMASH_WALLS
+	animal.obj_damage = 40
+	mech.damage_part(BODY_ZONE_CHEST, mech.max_integrity)
+	for(var/i in 1 to 30)
+		var/before = mech.get_integrity()
+		mech.attack_animal(animal, list())
+		if(QDELETED(mech) || !mech.get_integrity())
+			return
+		TEST_ASSERT(mech.get_integrity() < before, "Animal kept hitting the empty cabin")
+	TEST_FAIL("Animal could not destroy the empty mech")
+
+/datum/unit_test/mecha_scanner/Run()
+	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
+	var/mob/living/carbon/human/consistent/user = EASY_ALLOCATE()
+	mech.mecha_flags |= PANEL_OPEN
+	mech.damage_part(BODY_ZONE_CHEST, 10)
+	var/obj/item/stock_parts/scanning_module/scanner = mech.scanmod
+	user.put_in_active_hand(scanner)
+	mech.locate_parts()
+	var/list/data = mech.ui_data(user)
+	TEST_ASSERT(!data["scanmod_rating"] && !length(data["parts"]), "Removed scanner still supplied diagnostics")
+	scanner.melee_attack_chain(user, mech, list())
+	data = mech.ui_data(user)
+	TEST_ASSERT(data["scanmod_rating"] && length(data["parts"]) == length(mech.part_integrity), "Reinstalling scanner did not restore diagnostics")
+
+/datum/unit_test/mecha_cable_repair/Run()
+	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
+	var/mob/living/carbon/human/consistent/user = EASY_ALLOCATE()
+	var/obj/item/mecha_parts/mecha_equipment/hydraulic_clamp/module = EASY_ALLOCATE()
+	module.attach(mech)
+	var/obj/item/stack/cable_coil/cable = EASY_ALLOCATE()
+	user.put_in_active_hand(cable)
+	var/start = cable.get_amount()
+	mech.mecha_flags |= PANEL_OPEN
+	cable.melee_attack_chain(user, mech, list())
+	TEST_ASSERT_EQUAL(cable.get_amount(), start, "Undamaged module consumed cable")
+	module.take_damage(50, BRUTE, 0, FALSE)
+	var/before = module.get_integrity()
+	mech.mecha_flags &= ~PANEL_OPEN
+	cable.melee_attack_chain(user, mech, list())
+	TEST_ASSERT_EQUAL(module.get_integrity(), before, "Repaired through closed panel")
+	mech.mecha_flags |= PANEL_OPEN
+	addtimer(CALLBACK(src, PROC_REF(close_panel), mech), 0.5 SECONDS)
+	cable.melee_attack_chain(user, mech, list())
+	TEST_ASSERT_EQUAL(cable.get_amount(), start, "Interrupted repair consumed cable")
+	TEST_ASSERT_EQUAL(module.get_integrity(), before, "Interrupted repair restored HP")
+	mech.mecha_flags |= PANEL_OPEN
+	mech.wires.cut(WIRE_IDSCAN)
+	cable.melee_attack_chain(user, mech, list())
+	TEST_ASSERT_EQUAL(module.get_integrity(), module.max_integrity, "Cable did not repair module")
+	TEST_ASSERT_EQUAL(cable.get_amount(), start - 2, "50 HP should cost two units of cable")
+	TEST_ASSERT(mech.wires.is_cut(WIRE_IDSCAN), "Module repair mended a cut wire")
+	module.take_damage(50, BRUTE, 0, FALSE)
+	before = module.get_integrity()
+	cable.use(cable.get_amount() - 1)
+	cable.melee_attack_chain(user, mech, list())
+	TEST_ASSERT_EQUAL(module.get_integrity(), before + 30, "Last cable unit should restore exactly 30 HP")
+	TEST_ASSERT(QDELETED(cable), "Last cable unit was not consumed")
+
+/datum/unit_test/mecha_cable_repair/proc/close_panel(obj/vehicle/sealed/mecha/mech)
+	mech.mecha_flags &= ~PANEL_OPEN

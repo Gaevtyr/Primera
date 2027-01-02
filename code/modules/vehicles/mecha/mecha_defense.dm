@@ -205,17 +205,6 @@
 		return parts.try_attach_part(user, src, TRUE)
 	return ..()
 
-/obj/vehicle/sealed/mecha/attackby(obj/item/weapon, mob/living/user, list/modifiers, list/attack_modifiers)
-	. = ..()
-	//If our weapon that we are hitting the mech with has armour penetration, we could potentially get a hit in on the occupant
-	var/peeling_the_onion = clamp(weapon.armour_penetration - (get_armor_rating(MELEE)/2), 0, 100)
-
-	if(peeling_the_onion && prob(peeling_the_onion) && !(mecha_flags & CANNOT_OVERPENETRATE) \
-		&& LAZYLEN(occupants) \
-		&& !(mecha_flags & SILICON_PILOT))
-		var/mob/living/hitmob = pick(occupants)
-		weapon.melee_attack_chain(user, hitmob, modifiers, list("[FORCE_MULTIPLIER]" = (peeling_the_onion/100), "[SILENCE_DEFAULT_MESSAGES]" = TRUE)) //Perform an extra attack on the occupant if all the above conditions pass
-
 /obj/vehicle/sealed/mecha/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
 	if(istype(tool, /obj/item/brain_processor))
 		if(!mmi_move_inside(tool,user))
@@ -246,6 +235,10 @@
 	if(istype(tool, /obj/item/mecha_parts))
 		var/obj/item/mecha_parts/part = tool
 		return part.try_attach_part(user, src, FALSE)
+
+	if(istype(tool, /obj/item/stack/cable_coil) && can_service_panel(user))
+		repair_modules(user, tool)
+		return ITEM_INTERACT_SUCCESS
 
 	if(is_wire_tool(tool) && (mecha_flags & PANEL_OPEN))
 		if(user.combat_mode)
@@ -332,7 +325,7 @@
 		return 0
 
 	var/previous_zone = incoming_damage_zone
-	incoming_damage_zone = user.zone_selected
+	incoming_damage_zone = (isanimal_or_basicmob(user) && !user.client) ? null : user.zone_selected
 	var/damage_taken = take_damage(final_force, attacking_item.damtype, MELEE, 1, get_dir(src, user))
 	incoming_damage_zone = previous_zone
 
@@ -350,7 +343,7 @@
 
 /obj/vehicle/sealed/mecha/attack_generic(mob/user, damage_amount, damage_type, damage_flag, effects, armor_penetration)
 	var/previous_zone = incoming_damage_zone
-	incoming_damage_zone = user.zone_selected
+	incoming_damage_zone = (isanimal_or_basicmob(user) && !user.client) ? null : user.zone_selected
 	. = ..()
 	incoming_damage_zone = previous_zone
 
@@ -358,7 +351,7 @@
 	. = ..()
 	if(mecha_flags & PANEL_OPEN)
 		. += span_notice("The panel is open. You could use a <b>crowbar</b> to eject parts or lock the panel back with a <b>screwdriver</b>.")
-		. += span_notice("Используйте <b>сварку</b> для ремонта выбранного узла или <b>мультитул</b> для ремонта модулей.")
+		. += span_notice("Используйте <b>сварку</b> для ремонта выбранного узла и <b>моток кабеля</b> для ремонта модулей (1 ед. за цикл до 30 HP). Для доступа к проводке используйте <b>мультитул</b>.")
 	else
 		. += span_notice("You could unlock the maintenance cover with a <b>screwdriver</b>.")
 
@@ -416,11 +409,8 @@
 	diag_hud_set_mechcell()
 	tool.play_tool_sound(src)
 
-/obj/vehicle/sealed/mecha/multitool_act(mob/living/user, obj/item/tool)
-	if(!can_service_panel(user))
-		return ..()
-	. = TRUE
-	if(DOING_INTERACTION(user, src))
+/obj/vehicle/sealed/mecha/proc/repair_modules(mob/living/user, obj/item/stack/cable_coil/cable)
+	if(DOING_INTERACTION(user, src) || user.get_active_held_item() != cable || cable.get_amount() < 1)
 		return
 	var/list/options = list()
 	for(var/obj/item/mecha_parts/mecha_equipment/module as anything in flat_equipment)
@@ -429,16 +419,21 @@
 	if(!length(options))
 		balloon_alert(user, "неисправностей нет")
 		return
-	var/selected = tgui_input_list(user, "Выберите повреждённый модуль", "Внешний ремонт", options)
-	if(!selected || !can_service_panel(user) || QDELETED(tool) || user.get_active_held_item() != tool || DOING_INTERACTION(user, src))
+	var/selected = length(options) == 1 ? options[1] : tgui_input_list(user, "Выберите повреждённый модуль", "Внешний ремонт", options)
+	if(!selected || DOING_INTERACTION(user, src))
 		return
 	var/obj/item/mecha_parts/mecha_equipment/equipment = options[selected]
-	while(!QDELETED(equipment) && equipment.chassis == src && equipment.get_integrity() < equipment.max_integrity)
-		if(!tool.use_tool(src, user, 1 SECONDS) || !can_service_panel(user))
+	while(can_repair_module(user, cable, equipment))
+		if(!do_after(user, 1 SECONDS, target = src) || !can_repair_module(user, cable, equipment))
 			return
-		if(QDELETED(equipment) || equipment.chassis != src || !(equipment in flat_equipment))
+		if(!cable.use(1))
 			return
 		equipment.repair_damage(30)
+
+/obj/vehicle/sealed/mecha/proc/can_repair_module(mob/living/user, obj/item/stack/cable_coil/cable, obj/item/mecha_parts/mecha_equipment/equipment)
+	return can_service_panel(user) && !QDELETED(cable) && user.get_active_held_item() == cable && cable.get_amount() >= 1 \
+		&& !QDELETED(equipment) && equipment.chassis == src && (equipment in flat_equipment) \
+		&& equipment.takes_module_damage && equipment.get_integrity() < equipment.max_integrity
 
 /obj/vehicle/sealed/mecha/welder_act(mob/living/user, obj/item/W)
 	if(user.combat_mode || (user in occupants) || contains(user))

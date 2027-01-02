@@ -86,15 +86,16 @@
 	data["power_fire"] = has_power_fire()
 	data["steering_lost"] = steering_lost()
 	var/list/parts = list()
-	for(var/zone in part_integrity)
-		parts += list(list(
-			"zone" = zone,
-			"name" = part_name(zone),
-			"integrity" = part_percent(zone),
-			"hp" = round(part_integrity[zone], DAMAGE_PRECISION),
-			"max_hp" = part_capacity[zone],
-			"severity" = part_severity(zone),
-		))
+	if(scanmod?.rating)
+		for(var/zone in part_integrity)
+			parts += list(list(
+				"zone" = zone,
+				"name" = part_name(zone),
+				"integrity" = part_percent(zone),
+				"hp" = round(part_integrity[zone], DAMAGE_PRECISION),
+				"max_hp" = part_capacity[zone],
+				"severity" = part_severity(zone),
+			))
 	data["parts"] = parts
 
 	data["can_use_overclock"] = can_use_overclock
