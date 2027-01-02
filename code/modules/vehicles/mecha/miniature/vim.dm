@@ -9,7 +9,7 @@
 	desc = "A miniature exosuit from Nanotrasen, developed to let the irreplaceable station pets live a little longer."
 	icon_state = "vim"
 	base_icon_state = "vim"
-	max_integrity = 50
+	max_integrity = 59
 	armor_type = /datum/armor/mecha_vim
 	enter_delay = 2 SECONDS
 	movedelay = 0.6

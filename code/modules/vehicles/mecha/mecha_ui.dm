@@ -94,6 +94,8 @@
 			"zone" = zone,
 			"name" = part_name(zone),
 			"integrity" = part_percent(zone),
+			"hp" = round(part_integrity[zone], DAMAGE_PRECISION),
+			"max_hp" = part_capacity[zone],
 			"severity" = part_severity(zone),
 		))
 	data["parts"] = parts

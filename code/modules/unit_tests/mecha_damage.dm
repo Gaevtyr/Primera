@@ -339,9 +339,59 @@
 	mech.full_repair()
 	mech.damage_part(BODY_ZONE_CHEST, mech.part_capacity[BODY_ZONE_CHEST] - 10)
 	mech.damage_part(BODY_ZONE_R_ARM, mech.part_capacity[BODY_ZONE_R_ARM] - 10)
-	TEST_ASSERT_EQUAL(mech.most_damaged_part(), BODY_ZONE_R_ARM, "Equal remaining HP should favour the lower percentage")
+	TEST_ASSERT_EQUAL(mech.most_damaged_part(), BODY_ZONE_CHEST, "Equal remaining HP should favour the lower percentage")
 	mech.cell.charge = 0
 	total_before = mech.get_integrity()
 	droid.process(2)
 	TEST_ASSERT_EQUAL(mech.get_integrity(), total_before, "Droid repaired for free")
 	TEST_ASSERT(!droid.active, "Droid stayed active on an empty cell")
+
+/// Verify installed zones, paired mounts and the actual HP budget for every playable chassis.
+/datum/unit_test/mecha_part_capacities/Run()
+	var/list/chassis_types = subtypesof(/obj/vehicle/sealed/mecha)
+	for(var/obj/vehicle/sealed/mecha/chassis_type as anything in chassis_types)
+		if(chassis_type::abstract_type == chassis_type)
+			continue
+		var/obj/vehicle/sealed/mecha/mech = allocate(chassis_type)
+		var/capacity = 0
+		var/current = 0
+		for(var/zone in mech.part_capacity)
+			var/limit = mech.part_capacity[zone]
+			TEST_ASSERT(limit > 0 && limit == round(limit), "[chassis_type] has invalid capacity for [zone]")
+			TEST_ASSERT(mech.part_integrity[zone] >= 0 && mech.part_integrity[zone] <= limit, "[chassis_type] spawned outside its HP limits")
+			capacity += limit
+			current += mech.part_integrity[zone]
+		TEST_ASSERT_EQUAL(capacity, mech.max_integrity, "[chassis_type] lost HP when distributing its capacity")
+		TEST_ASSERT_EQUAL(round(current, DAMAGE_PRECISION), mech.get_integrity(), "[chassis_type] spawned with inconsistent HP")
+		TEST_ASSERT_EQUAL(mech.part_capacity[BODY_ZONE_L_LEG], mech.part_capacity[BODY_ZONE_R_LEG], "[chassis_type] has asymmetric legs")
+		TEST_ASSERT_EQUAL(mech.part_capacity[BODY_ZONE_L_ARM], mech.part_capacity[BODY_ZONE_R_ARM], "[chassis_type] has asymmetric arms")
+		TEST_ASSERT(mech.part_capacity[BODY_ZONE_CHEST] > mech.part_capacity[BODY_ZONE_HEAD], "[chassis_type] has insufficient hull protection")
+		if(chassis_type == /obj/vehicle/sealed/mecha/ripley/mining)
+			TEST_ASSERT_EQUAL(mech.get_integrity(), 90, "Old mining Ripley lost its starting wear")
+		if(chassis_type == /obj/vehicle/sealed/mecha/ripley/cargo)
+			TEST_ASSERT_EQUAL(mech.get_integrity(), mech.max_integrity / 2, "Big Bess must start at half HP")
+
+/// Both the merged and solo frames must use the same total for each individual zone.
+/datum/unit_test/mecha_part_roles/Run()
+	var/obj/vehicle/sealed/mecha/golden/golden = EASY_ALLOCATE()
+	var/obj/vehicle/sealed/mecha/gardren/gardren = EASY_ALLOCATE()
+	var/obj/vehicle/sealed/mecha/golden_gardren/combined = EASY_ALLOCATE()
+	for(var/zone in combined.part_capacity)
+		TEST_ASSERT_EQUAL(combined.part_capacity[zone], golden.part_capacity[zone] + gardren.part_capacity[zone], "Combined capacity mismatch for [zone]")
+	var/obj/vehicle/sealed/mecha/durand/durand = EASY_ALLOCATE()
+	TEST_ASSERT_EQUAL(durand.max_integrity, 529, "Unexpected Durand HP")
+	TEST_ASSERT_EQUAL(durand.part_capacity[BODY_ZONE_CHEST], 140, "Unexpected Durand hull capacity")
+	TEST_ASSERT_EQUAL(durand.part_capacity[BODY_ZONE_HEAD], 50, "Unexpected targeting HP")
+	TEST_ASSERT_EQUAL(durand.part_capacity[BODY_ZONE_PRECISE_GROIN], 75, "Unexpected power system HP")
+	TEST_ASSERT_EQUAL(durand.part_capacity[BODY_ZONE_L_ARM], 63, "Half HP should round up")
+	TEST_ASSERT_EQUAL(durand.part_capacity[BODY_ZONE_L_LEG], 69, "Unexpected leg HP")
+	durand.damage_part(BODY_ZONE_CHEST, 70)
+	TEST_ASSERT_EQUAL(durand.part_percent(BODY_ZONE_CHEST), 50, "Durand hull condition used the wrong denominator")
+	TEST_ASSERT_EQUAL(durand.get_integrity(), 459, "Durand hull hit applied incorrectly")
+	var/obj/vehicle/sealed/mecha/ripley/loader = EASY_ALLOCATE()
+	var/obj/vehicle/sealed/mecha/ripley/mk2/upgraded = EASY_ALLOCATE()
+	loader.damage_part(BODY_ZONE_L_ARM, loader.part_capacity[BODY_ZONE_L_ARM] / 2)
+	loader.damage_part(BODY_ZONE_R_LEG, 100)
+	upgraded.copy_part_condition(loader)
+	TEST_ASSERT_EQUAL(upgraded.part_percent(BODY_ZONE_L_ARM), 50, "Upgrading changed the damaged arm percentage")
+	TEST_ASSERT_EQUAL(upgraded.part_integrity[BODY_ZONE_R_LEG], 0, "Upgrade revived a failed leg")

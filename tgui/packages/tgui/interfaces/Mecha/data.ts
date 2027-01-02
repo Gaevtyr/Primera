@@ -21,6 +21,8 @@ export type MainData = {
     zone: 'chest' | 'head' | 'groin' | 'l_arm' | 'r_arm' | 'l_leg' | 'r_leg';
     name: string;
     integrity: number;
+    hp: number;
+    max_hp: number;
     severity: 0 | 1 | 2;
   }[];
   internal_damage_keys: string[];

@@ -133,25 +133,102 @@
 	var/list/part_integrity
 	var/list/part_capacity
 
-/// Split the original health pool evenly, including the remainder on smaller chassis.
+/// Subtypes inherit their chassis distribution unless their role calls for a different one.
 /obj/vehicle/sealed/mecha/proc/initialize_parts()
-	var/list/zones = list(BODY_ZONE_CHEST, BODY_ZONE_HEAD, BODY_ZONE_PRECISE_GROIN, BODY_ZONE_L_LEG, BODY_ZONE_R_LEG)
+	set_part_capacities(hull = 84, targeting = 38, power = 53, arm = 45, leg = 45)
+
+/// Nominal HP per part. Scale to the actual chassis maximum and put rounding differences in the hull.
+/obj/vehicle/sealed/mecha/proc/set_part_capacities(hull, targeting, power, arm, leg)
+	var/scale = max_integrity / (hull + targeting + power + 2 * (arm + leg))
+	var/leg_hp = round(leg * scale, 1)
+	var/arm_hp = round(arm * scale, 1)
+	part_capacity = list(
+		BODY_ZONE_CHEST = max_integrity,
+		BODY_ZONE_HEAD = round(targeting * scale, 1),
+		BODY_ZONE_PRECISE_GROIN = round(power * scale, 1),
+		BODY_ZONE_L_LEG = leg_hp,
+		BODY_ZONE_R_LEG = leg_hp,
+	)
 	if(max_equip_by_category[MECHA_L_ARM])
-		zones += BODY_ZONE_L_ARM
+		part_capacity[BODY_ZONE_L_ARM] = arm_hp
 	if(max_equip_by_category[MECHA_R_ARM])
-		zones += BODY_ZONE_R_ARM
-	part_capacity = list()
-	var/remaining = max_integrity
-	var/count = length(zones)
-	for(var/zone in zones)
-		var/capacity = round(remaining / count)
-		part_capacity[zone] = capacity
-		remaining -= capacity
-		count--
+		part_capacity[BODY_ZONE_R_ARM] = arm_hp
+	for(var/zone in part_capacity)
+		if(zone != BODY_ZONE_CHEST)
+			part_capacity[BODY_ZONE_CHEST] -= part_capacity[zone]
 	part_integrity = part_capacity.Copy()
+
+// Loaders protect the manipulators. The pressurised Mk II shifts extra HP into the cabin.
+/obj/vehicle/sealed/mecha/ripley/initialize_parts()
+	set_part_capacities(hull = 44, targeting = 18, power = 33, arm = 43, leg = 30)
+
+/obj/vehicle/sealed/mecha/ripley/mk2/initialize_parts()
+	set_part_capacities(hull = 76, targeting = 20, power = 38, arm = 45, leg = 35)
+
+/obj/vehicle/sealed/mecha/ripley/paddy/initialize_parts()
+	set_part_capacities(hull = 70, targeting = 30, power = 35, arm = 35, leg = 45)
+
+/obj/vehicle/sealed/mecha/ripley/mining/initialize_parts()
+	set_part_capacities(hull = 40, targeting = 20, power = 30, arm = 40, leg = 35)
+
+/obj/vehicle/sealed/mecha/ripley/cargo/initialize_parts()
+	set_part_capacities(hull = 20, targeting = 10, power = 15, arm = 23, leg = 15)
+
+/obj/vehicle/sealed/mecha/ripley/deathripley/initialize_parts()
+	set_part_capacities(hull = 54, targeting = 20, power = 18, arm = 48, leg = 25)
+
+// Tracked mining and medical response depend on mobility.
+/obj/vehicle/sealed/mecha/clarke/initialize_parts()
+	set_part_capacities(hull = 60, targeting = 23, power = 40, arm = 40, leg = 48)
+
+/obj/vehicle/sealed/mecha/odysseus/initialize_parts()
+	set_part_capacities(hull = 40, targeting = 15, power = 25, arm = 19, leg = 30)
+
+/obj/vehicle/sealed/mecha/vim/initialize_parts()
+	set_part_capacities(hull = 18, targeting = 8, power = 13, arm = 0, leg = 10)
+
+/obj/vehicle/sealed/mecha/honker/initialize_parts()
+	set_part_capacities(hull = 36, targeting = 15, power = 25, arm = 25, leg = 20)
+
+/obj/vehicle/sealed/mecha/honker/dark/initialize_parts()
+	set_part_capacities(hull = 80, targeting = 33, power = 48, arm = 53, leg = 45)
+
+/obj/vehicle/sealed/mecha/reticence/initialize_parts()
+	set_part_capacities(hull = 26, targeting = 13, power = 25, arm = 15, leg = 25)
+
+// Light security chassis favour movement. Heavy combat chassis protect the cockpit and weapons.
+/obj/vehicle/sealed/mecha/gygax/initialize_parts()
+	set_part_capacities(hull = 60, targeting = 31, power = 44, arm = 38, leg = 44)
+
+/obj/vehicle/sealed/mecha/gygax/dark/initialize_parts()
+	set_part_capacities(hull = 78, targeting = 38, power = 50, arm = 45, leg = 50)
+
+/obj/vehicle/sealed/mecha/durand/initialize_parts()
+	set_part_capacities(hull = 140, targeting = 50, power = 75, arm = 63, leg = 69)
+
+/obj/vehicle/sealed/mecha/marauder/initialize_parts()
+	set_part_capacities(hull = 150, targeting = 63, power = 75, arm = 81, leg = 69)
+
+/obj/vehicle/sealed/mecha/marauder/mauler/initialize_parts()
+	set_part_capacities(hull = 150, targeting = 50, power = 75, arm = 94, leg = 63)
+
+/obj/vehicle/sealed/mecha/marauder/seraph/initialize_parts()
+	set_part_capacities(hull = 170, targeting = 88, power = 75, arm = 81, leg = 75)
+
+/obj/vehicle/sealed/mecha/phazon/initialize_parts()
+	set_part_capacities(hull = 50, targeting = 25, power = 63, arm = 25, leg = 38)
+
+/obj/vehicle/sealed/mecha/savannah_ivanov/initialize_parts()
+	set_part_capacities(hull = 150, targeting = 50, power = 75, arm = 69, leg = 75)
 
 /obj/vehicle/sealed/mecha/proc/part_percent(zone)
 	return round(100 * part_integrity[zone] / part_capacity[zone], 0.1)
+
+/// Initial wear affects the whole frame, unlike a hit on a single part.
+/obj/vehicle/sealed/mecha/proc/set_starting_condition(fraction)
+	for(var/zone in part_capacity)
+		part_integrity[zone] = round(part_capacity[zone] * fraction, DAMAGE_PRECISION)
+	sync_part_integrity()
 
 /// Publish the sum to the engine, health overlays and TGUI. Never subtract a hit twice.
 /obj/vehicle/sealed/mecha/proc/sync_part_integrity()

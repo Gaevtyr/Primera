@@ -13,7 +13,7 @@
 /obj/vehicle/sealed/mecha/golden_gardren_base
 	abstract_type = /obj/vehicle/sealed/mecha/golden_gardren_base
 	SET_BASE_PIXEL(-4, 0)
-	max_integrity = 500
+	max_integrity = 593
 	armor_type = /datum/armor/mecha_golden_gardren_half
 	mecha_flags = CAN_STRAFE | IS_ENCLOSED | HAS_LIGHTS | BEACON_TRACKABLE
 	mech_type = EXOSUIT_MODULE_SAVANNAH
@@ -40,6 +40,16 @@
 	var/datum/golden_gardren_pai/pai_link
 	var/summon_jets_active = FALSE
 	COOLDOWN_DECLARE(transformation_cooldown)
+
+// Golden carries the shield and targeting systems. Gardren carries the combat manipulators.
+/obj/vehicle/sealed/mecha/golden/initialize_parts()
+	set_part_capacities(hull = 130, targeting = 75, power = 100, arm = 75, leg = 69)
+
+/obj/vehicle/sealed/mecha/gardren/initialize_parts()
+	set_part_capacities(hull = 130, targeting = 50, power = 63, arm = 100, leg = 75)
+
+/obj/vehicle/sealed/mecha/golden_gardren/initialize_parts()
+	set_part_capacities(hull = 260, targeting = 125, power = 163, arm = 175, leg = 144)
 
 /obj/vehicle/sealed/mecha/golden_gardren_base/Initialize(mapload, built_manually)
 	. = ..()

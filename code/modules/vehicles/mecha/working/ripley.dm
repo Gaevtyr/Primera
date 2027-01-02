@@ -7,7 +7,7 @@
 	movedelay = 1.5 //Move speed, lower is faster.
 	overclock_coeff = 1.25
 	max_temperature = 20000
-	max_integrity = 200
+	max_integrity = 241
 	lights_power = 7
 	armor_type = /datum/armor/mecha_ripley
 	max_equip_by_category = list(
@@ -74,7 +74,7 @@
 	slow_pressure_step_in = 4 //step_in while in normal pressure conditions
 	movedelay = 4
 	max_temperature = 30000
-	max_integrity = 250
+	max_integrity = 294
 	mecha_flags = CAN_STRAFE | IS_ENCLOSED | HAS_LIGHTS | MMI_COMPATIBLE | BEACON_TRACKABLE | AI_COMPATIBLE | BEACON_CONTROLLABLE
 	possible_int_damage = MECHA_INT_FIRE|MECHA_INT_TEMP_CONTROL|MECHA_CABIN_AIR_BREACH|MECHA_INT_CONTROL_LOST|MECHA_INT_SHORT_CIRCUIT
 	armor_type = /datum/armor/mecha_ripley_mk2
@@ -100,7 +100,7 @@
 	slow_pressure_step_in = 5
 	fast_pressure_step_in = 3
 	max_temperature = 20000
-	max_integrity = 250
+	max_integrity = 295
 	overclock_name = "siren"
 	can_use_overclock = TRUE
 	overclock_coeff = 1.5
@@ -185,6 +185,7 @@
 	)
 
 /obj/vehicle/sealed/mecha/ripley/deathripley
+	max_integrity = 238
 	desc = "OH SHIT IT'S THE DEATHSQUAD WE'RE ALL GONNA DIE"
 	name = "\improper DEATH-RIPLEY"
 	icon_state = "deathripley"
@@ -217,12 +218,13 @@
 	)
 
 /obj/vehicle/sealed/mecha/ripley/mining
+	max_integrity = 240
 	desc = "An old, dusty mining Ripley."
 	name = "\improper APLU \"Miner\""
 
 /obj/vehicle/sealed/mecha/ripley/mining/Initialize(mapload)
 	. = ..()
-	take_damage(125)
+	set_starting_condition(0.375)
 	if(cell)
 		cell.charge = FLOOR(cell.charge * 0.25, 1) //Starts at very low charge
 	if(prob(70)) //Maybe add a drill
@@ -251,7 +253,7 @@ GLOBAL_DATUM(cargo_ripley, /obj/vehicle/sealed/mecha/ripley/cargo)
 	icon_state = "hauler"
 	base_icon_state = "hauler"
 	silicon_icon_state = "hauler-empty"
-	max_integrity = 100 //Has half the health of a normal RIPLEY mech, so it's harder to use as a weapon.
+	max_integrity = 121
 
 /obj/vehicle/sealed/mecha/ripley/cargo/Initialize(mapload)
 	. = ..()
@@ -260,7 +262,7 @@ GLOBAL_DATUM(cargo_ripley, /obj/vehicle/sealed/mecha/ripley/cargo)
 	var/obj/item/mecha_parts/mecha_equipment/hydraulic_clamp/HC = new
 	HC.attach(src)
 
-	take_damage(max_integrity * 0.5, sound_effect=FALSE) //Low starting health
+	set_starting_condition(0.5)
 	if(!GLOB.cargo_ripley && mapload)
 		GLOB.cargo_ripley = src
 	ADD_TRAIT(src, TRAIT_MECHA_DIAGNOSTIC_CREATED, REF(src)) //It was built *long* before the shift started.

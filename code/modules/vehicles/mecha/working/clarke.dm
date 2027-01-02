@@ -5,7 +5,7 @@
 	icon_state = "clarke"
 	base_icon_state = "clarke"
 	max_temperature = 65000
-	max_integrity = 250
+	max_integrity = 299
 	movedelay = 1.25
 	overclock_coeff = 1.25
 	resistance_flags = LAVA_PROOF | FIRE_PROOF | ACID_PROOF

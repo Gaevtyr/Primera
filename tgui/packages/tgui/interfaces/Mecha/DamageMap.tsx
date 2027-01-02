@@ -35,6 +35,7 @@ type Readout = {
   zone: Zone;
   name: string;
   health: number | null;
+  points?: string;
   detail: string;
   failed: boolean;
   action?: () => void;
@@ -61,12 +62,13 @@ export function DamageMap() {
   }, [src, model, hasLeft, hasRight]);
 
   const readouts: Readout[] = data.parts.map(
-    ({ zone, name, integrity, severity }) => {
+    ({ zone, name, integrity, severity, hp, max_hp }) => {
       const effect = effects[zone.replace(/^[lr]_/, '')]?.[severity - 1];
       return {
         zone,
         name,
         health: integrity,
+        points: `${hp}/${max_hp} HP`,
         detail: effect || 'Штатный режим',
         failed: severity === 2,
       };
@@ -197,7 +199,7 @@ export function DamageMap() {
         {active ? (
           <>
             <strong style={{ color: integrityColor(active.health) }}>
-              {active.name} {percentText(active.health)}
+              {active.name} {active.points ?? percentText(active.health)}
             </strong>
             <span>{active.detail}</span>
           </>

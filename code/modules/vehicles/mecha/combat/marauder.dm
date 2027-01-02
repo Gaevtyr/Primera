@@ -4,7 +4,7 @@
 	icon_state = "marauder"
 	base_icon_state = "marauder"
 	movedelay = 5
-	max_integrity = 500
+	max_integrity = 588
 	armor_type = /datum/armor/mecha_marauder
 	max_temperature = 60000
 	destruction_sleep_duration = 40
@@ -146,7 +146,7 @@
 	base_icon_state = "seraph"
 	accesses = list(ACCESS_CENT_SPECOPS)
 	movedelay = 3
-	max_integrity = 550
+	max_integrity = 645
 	armor_type = /datum/armor/mecha_seraph
 	wreckage = /obj/structure/mecha_wreckage/seraph
 	force = 55
@@ -176,6 +176,7 @@
 
 
 /obj/vehicle/sealed/mecha/marauder/mauler
+	max_integrity = 589
 	desc = "Heavy-duty, combat exosuit, developed off of the existing Marauder model, its hardened exterior prevents the use of add-on armor packages."
 	name = "\improper Mauler"
 	ui_theme = "syndicate"
