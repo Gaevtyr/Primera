@@ -9,6 +9,13 @@
 /datum/action/vehicle/sealed/mecha
 	button_icon = 'icons/mob/actions/actions_mecha.dmi'
 	var/obj/vehicle/sealed/mecha/chassis
+	/// Emergency egress and diagnostics remain available without a functioning power bus.
+	var/requires_power = TRUE
+
+/datum/action/vehicle/sealed/mecha/IsAvailable(feedback)
+	if(requires_power && chassis?.power_failed)
+		return FALSE
+	return ..()
 
 /datum/action/vehicle/sealed/mecha/Destroy()
 	chassis = null
@@ -20,6 +27,7 @@
 	chassis = passed_chassis
 
 /datum/action/vehicle/sealed/mecha/mech_eject
+	requires_power = FALSE
 	name = "Eject From Mech"
 	button_icon_state = "mech_eject"
 
@@ -32,6 +40,7 @@
 	chassis.container_resist_act(owner)
 
 /datum/action/vehicle/sealed/mecha/mech_toggle_cabin_seal
+	requires_power = FALSE
 	name = "Toggle Cabin Airtight"
 	button_icon_state = "mech_cabin_open"
 	desc = "Airtight cabin preserves internal air and can be pressurized with a mounted air tank."
@@ -57,6 +66,7 @@
 	chassis.toggle_lights(user = owner)
 
 /datum/action/vehicle/sealed/mecha/mech_view_stats
+	requires_power = FALSE
 	name = "View Stats"
 	button_icon_state = "mech_view_stats"
 
@@ -108,6 +118,8 @@
 	chassis.toggle_strafe()
 
 /obj/vehicle/sealed/mecha/proc/toggle_strafe()
+	if(power_failed)
+		return
 	if(!(mecha_flags & CAN_STRAFE))
 		to_chat(occupants, "this mecha doesn't support strafing!")
 		return
@@ -200,6 +212,9 @@
 	if(!chassis || !(owner in chassis.occupants) || !equipment)
 		return
 
+	if(equipment.is_inoperable())
+		chassis.balloon_alert(owner, "модуль неисправен!")
+		return
 	equipment.set_active(!equipment.active)
 	equipment.handle_ui_act(action = "toggle")
 	chassis.balloon_alert(owner, "[equipment.name] [equipment.active ? "on" : "off"]!")
@@ -225,7 +240,7 @@
 	SHOULD_CALL_PARENT(FALSE) //We are snowflaked from parent
 	if(!chassis || !(owner in chassis.occupants) || !equipment)
 		return
-	if(!istype(equipment, /obj/item/mecha_parts/mecha_equipment/ejector))
+	if(!istype(equipment, /obj/item/mecha_parts/mecha_equipment/ejector) || equipment.is_inoperable())
 		return
 
 	var/obj/item/mecha_parts/mecha_equipment/ejector/cargo_hold = equipment
@@ -241,7 +256,7 @@
 			return
 
 		var/atom/movable/picked_item = show_radial_menu(owner, chassis, cargo_radial, require_near = TRUE)
-		if(!picked_item || !(picked_item in cargo_hold.contents))
+		if(!picked_item || QDELETED(cargo_hold) || cargo_hold.chassis != chassis || cargo_hold.is_inoperable() || !(picked_item in cargo_hold.contents))
 			return
 
 		to_chat(chassis.occupants, "[icon2html(cargo_hold, chassis.occupants)][span_notice("You unload [picked_item].")]")
@@ -275,7 +290,7 @@
 	SHOULD_CALL_PARENT(FALSE) //We are snowflaked from parent
 	if(!chassis || !(owner in chassis.occupants) || !equipment)
 		return
-	if(!istype(equipment, /obj/item/mecha_parts/mecha_equipment/extinguisher))
+	if(!istype(equipment, /obj/item/mecha_parts/mecha_equipment/extinguisher) || equipment.is_inoperable())
 		return
 
 	var/obj/item/mecha_parts/mecha_equipment/extinguisher/extinguisher = equipment

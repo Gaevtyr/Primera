@@ -144,12 +144,14 @@
 	name = "\improper KILL CLAMP"
 	desc = "They won't know what clamped them! This time for real!"
 	killer_clamp = TRUE
+	takes_module_damage = FALSE
 
 /obj/item/mecha_parts/mecha_equipment/hydraulic_clamp/kill/fake//harmless fake for pranks
 	desc = "They won't know what clamped them!"
 	energy_drain = 0
 	clamp_damage = 0
 	killer_clamp = FALSE
+	takes_module_damage = TRUE
 
 /obj/item/mecha_parts/mecha_equipment/extinguisher
 	name = "exosuit extinguisher"
@@ -389,8 +391,7 @@
 	newmech.mecha_flags |= markone.mecha_flags & ~initial(markone.mecha_flags) // transfer any non-inherent flags like PANEL_OPEN and LIGHTS_ON
 	newmech.set_light_on(newmech.mecha_flags & LIGHTS_ON) // in case the lights were on
 	newmech.strafe = markone.strafe
-	//Integ set to the same percentage integ as the old mecha, rounded to be whole number
-	newmech.update_integrity(round((markone.get_integrity() / markone.max_integrity) * newmech.get_integrity()))
+	newmech.copy_part_condition(markone)
 	if(markone.name != initial(markone.name))
 		newmech.name = markone.name
 	markone.wreckage = FALSE

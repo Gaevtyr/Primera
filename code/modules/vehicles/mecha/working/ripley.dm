@@ -20,7 +20,6 @@
 	mecha_flags = CAN_STRAFE | HAS_LIGHTS | BEACON_TRACKABLE
 	wreckage = /obj/structure/mecha_wreckage/ripley
 	mech_type = EXOSUIT_MODULE_RIPLEY
-	possible_int_damage = MECHA_INT_FIRE|MECHA_INT_CONTROL_LOST|MECHA_INT_SHORT_CIRCUIT
 	accesses = list(ACCESS_MECH_ENGINE, ACCESS_MECH_SCIENCE, ACCESS_MECH_MINING)
 	enter_delay = 10 //can enter in a quarter of the time of other mechs
 	exit_delay = 10
@@ -76,7 +75,6 @@
 	max_temperature = 30000
 	max_integrity = 250
 	mecha_flags = CAN_STRAFE | IS_ENCLOSED | HAS_LIGHTS | MMI_COMPATIBLE | BEACON_TRACKABLE | AI_COMPATIBLE | BEACON_CONTROLLABLE
-	possible_int_damage = MECHA_INT_FIRE|MECHA_INT_TEMP_CONTROL|MECHA_CABIN_AIR_BREACH|MECHA_INT_CONTROL_LOST|MECHA_INT_SHORT_CIRCUIT
 	armor_type = /datum/armor/mecha_ripley_mk2
 	wreckage = /obj/structure/mecha_wreckage/ripley/mk2
 	enter_delay = 40
@@ -107,7 +105,6 @@
 	overclock_safety = TRUE
 	overclock_action_type = /datum/action/vehicle/sealed/mecha/mech_overclock/siren
 	mech_type = EXOSUIT_MODULE_PADDY
-	possible_int_damage = MECHA_INT_FIRE|MECHA_INT_CONTROL_LOST|MECHA_INT_SHORT_CIRCUIT
 	accesses = list(ACCESS_MECH_SCIENCE, ACCESS_MECH_SECURITY)
 	armor_type = /datum/armor/mecha_paddy
 	wreckage = /obj/structure/mecha_wreckage/ripley/paddy
@@ -222,7 +219,7 @@
 
 /obj/vehicle/sealed/mecha/ripley/mining/Initialize(mapload)
 	. = ..()
-	take_damage(125)
+	set_starting_condition(0.375) // Old mining Ripley starts with 75 of its 200 HP.
 	if(cell)
 		cell.charge = FLOOR(cell.charge * 0.25, 1) //Starts at very low charge
 	if(prob(70)) //Maybe add a drill
@@ -260,7 +257,7 @@ GLOBAL_DATUM(cargo_ripley, /obj/vehicle/sealed/mecha/ripley/cargo)
 	var/obj/item/mecha_parts/mecha_equipment/hydraulic_clamp/HC = new
 	HC.attach(src)
 
-	take_damage(max_integrity * 0.5, sound_effect=FALSE) //Low starting health
+	set_starting_condition(0.5)
 	if(!GLOB.cargo_ripley && mapload)
 		GLOB.cargo_ripley = src
 	ADD_TRAIT(src, TRAIT_MECHA_DIAGNOSTIC_CREATED, REF(src)) //It was built *long* before the shift started.

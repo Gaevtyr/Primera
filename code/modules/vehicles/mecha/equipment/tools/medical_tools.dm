@@ -54,7 +54,7 @@
 	chassis.visible_message(span_warning("[chassis] starts putting [target] into \the [src]."))
 	if(!do_after(source, get_equip_cooldown(atomtarget), target, extra_checks=CALLBACK(src, PROC_REF(patient_insertion_check), target, source)))
 		return
-	if(!chassis || !(get_dir(chassis, target) & chassis.dir))
+	if(!chassis || is_inoperable() || !(get_dir(chassis, target) & chassis.dir))
 		return
 	target.forceMove(src)
 	patient = target
@@ -133,6 +133,8 @@
 	return FALSE
 
 /obj/item/mecha_parts/mecha_equipment/sleeper/process(seconds_per_tick)
+	if(!chassis || is_inoperable())
+		return
 	if(!chassis.has_charge(energy_drain))
 		log_message("Deactivated.", LOG_MECHA)
 		to_chat(chassis.occupants, "[icon2html(src, chassis.occupants)][span_warning("[src] deactivated - no power.")]")
@@ -190,7 +192,7 @@
 				break // or maybe return TRUE? i'm not certain
 
 /obj/item/mecha_parts/mecha_equipment/sleeper/medical/proc/inject_reagent(datum/reagent/reagent_to_inject, obj/item/mecha_parts/mecha_equipment/medical/syringe_gun/SG)
-	if(!reagent_to_inject || !patient || !SG || !(SG in chassis.flat_equipment))
+	if(!reagent_to_inject || !patient || !SG || SG.is_inoperable() || !(SG in chassis.flat_equipment))
 		return
 	var/to_inject = min(reagent_to_inject.volume, inject_amount)
 	if(to_inject && patient.reagents.get_reagent_amount(reagent_to_inject.type) + to_inject <= inject_amount*2)
@@ -354,7 +356,7 @@
 	. = ..()
 	if(.)
 		return
-	if(!LAZYLEN(processed_reagents) || reagents.total_volume >= reagents.maximum_volume || !chassis.has_charge(energy_drain))
+	if(is_inoperable() || !LAZYLEN(processed_reagents) || reagents.total_volume >= reagents.maximum_volume || !chassis.has_charge(energy_drain))
 		to_chat(chassis.occupants, "[icon2html(src, chassis.occupants)][span_alert("Reagent processing stopped.")]")
 		log_message("Reagent processing stopped.", LOG_MECHA)
 		return PROCESS_KILL
@@ -391,12 +393,13 @@
 	. = ..()
 	if(. || !length(chassis.occupants))
 		return
-	if(chassis.weapons_safety)
+	if(chassis.weapons_safety || is_inoperable())
 		medigun.LoseTarget()
 	medigun.process(SSOBJ_DT)
 
 /obj/item/mecha_parts/mecha_equipment/medical/mechmedbeam/action(mob/source, atom/movable/target, list/modifiers)
-	medigun.process_fire(target, loc)
+	if(chassis && !is_inoperable())
+		medigun.process_fire(target, loc)
 
 /obj/item/mecha_parts/mecha_equipment/medical/mechmedbeam/detach()
 	STOP_PROCESSING(SSobj, src)

@@ -39,3 +39,136 @@
     ) !important;
   }
 }
+
+.MechaMap {
+  height: 236px;
+  background-color: #071321;
+  border: 1px solid #294158;
+  color: #bcd0df;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+
+  &__body {
+    position: relative;
+    height: 210px;
+    background-image:
+      linear-gradient(#639cd00d 1px, transparent 1px),
+      linear-gradient(90deg, #639cd00d 1px, transparent 1px),
+      radial-gradient(ellipse, #14314d88, transparent 80%);
+    background-position: center;
+    background-size: 14px 14px, 14px 14px, 100% 100%;
+  }
+
+  &__model {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  &__guides {
+    fill: none;
+    stroke: #426782;
+    stroke-width: 0.8;
+    pointer-events: none;
+  }
+
+  &__sprite {
+    isolation: isolate;
+    opacity: 0.89;
+
+    image {
+      image-rendering: pixelated;
+      pointer-events: none;
+      mix-blend-mode: luminosity;
+      opacity: 0.76;
+      filter: grayscale(1) contrast(0.91) brightness(1.7);
+    }
+  }
+
+  &__zone {
+    fill: currentColor;
+    shape-rendering: crispEdges;
+    transition: color 200ms linear;
+
+    &[data-lit='true'] {
+      filter: brightness(1.4) drop-shadow(0 0 0.65px currentColor);
+    }
+  }
+
+  &__lead {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1;
+    pointer-events: none;
+
+    circle {
+      fill: #071321;
+      stroke-width: 1.3;
+    }
+  }
+
+  &__label {
+    position: absolute;
+    width: 23%;
+    padding: 3px 1px;
+    border: none;
+    background: transparent;
+    font: inherit;
+    text-align: center;
+    transform: translateY(-50%);
+    line-height: 15px;
+    white-space: nowrap;
+    transition: color 200ms linear;
+    cursor: default;
+
+    &[aria-disabled='false'] {
+      cursor: pointer;
+    }
+
+    &[data-lit='true'],
+    &:focus-visible {
+      outline: 1px solid currentColor;
+      background-color: #13293e;
+    }
+
+    span {
+      display: block;
+      color: #e0eaf5;
+      font-size: 11px;
+    }
+
+    strong {
+      font-size: 13px;
+    }
+
+    .Icon {
+      margin: 0 0 0 5px;
+      font-size: 10px;
+    }
+  }
+
+  &__legend {
+    height: 24px;
+    border-top: 1px solid #263b50;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 9px;
+    font-size: 11px;
+
+    strong {
+      flex-shrink: 0;
+    }
+
+    span {
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+  }
+
+  &__scale {
+    flex: 1;
+    height: 4px;
+  }
+}

@@ -41,6 +41,16 @@
 	var/summon_jets_active = FALSE
 	COOLDOWN_DECLARE(transformation_cooldown)
 
+// Golden carries the shield and targeting systems. Gardren carries the combat manipulators.
+/obj/vehicle/sealed/mecha/golden/initialize_parts()
+	set_part_capacities(hull = 130, targeting = 60, power = 80, arm = 60, leg = 55)
+
+/obj/vehicle/sealed/mecha/gardren/initialize_parts()
+	set_part_capacities(hull = 130, targeting = 40, power = 50, arm = 80, leg = 60)
+
+/obj/vehicle/sealed/mecha/golden_gardren/initialize_parts()
+	set_part_capacities(hull = 260, targeting = 100, power = 130, arm = 140, leg = 115)
+
 /obj/vehicle/sealed/mecha/golden_gardren_base/Initialize(mapload, built_manually)
 	. = ..()
 	AddComponent(/datum/component/golden_gardren_ejection, heavy_emergency_smoke)
@@ -83,23 +93,18 @@
 	if(!return_amount_of_controllers_with_flag(VEHICLE_CONTROL_MELEE))
 		golden_gardren_release_fist(src)
 
-/obj/vehicle/sealed/mecha/golden_gardren_base/proc/shields_projectile(obj/projectile/shot)
+/obj/vehicle/sealed/mecha/golden_gardren_base/on_power_failure()
+	. = ..()
 	var/datum/component/golden_gardren_shield/shield = GetComponent(/datum/component/golden_gardren_shield)
-	return shield?.active && shot.damage > 0 && (shot.damage_type == BRUTE || shot.damage_type == BURN)
+	shield?.set_active(FALSE)
+	golden_gardren_release_fist(src)
 
-/obj/vehicle/sealed/mecha/golden_gardren_base/projectile_hit(obj/projectile/hitting_projectile, def_zone, piercing_hit, blocked)
-	if((def_zone == BODY_ZONE_HEAD || def_zone == BODY_ZONE_CHEST) && shields_projectile(hitting_projectile))
-		return ..(hitting_projectile, null, piercing_hit, blocked)
+/obj/vehicle/sealed/mecha/golden_gardren_base/on_last_part_destroyed(damage_flag)
+	var/datum/component/golden_gardren_ejection/ejection = GetComponent(/datum/component/golden_gardren_ejection)
+	if(ejection && length(occupants))
+		ejection.start_dying()
+		return
 	return ..()
-
-/// Handle arm hits here so direct bullet_act calls and routed projectiles consume the shield only once.
-/obj/vehicle/sealed/mecha/golden_gardren_base/bullet_act(obj/projectile/hitting_projectile, def_zone, piercing_hit, blocked = null)
-	if((def_zone != BODY_ZONE_L_ARM && def_zone != BODY_ZONE_R_ARM) || !shields_projectile(hitting_projectile))
-		return ..()
-	var/integrity_before = get_integrity()
-	. = ..(hitting_projectile, null, piercing_hit, blocked)
-	if(. == BULLET_ACT_HIT && !QDELETED(src))
-		try_damage_component(integrity_before - get_integrity(), def_zone)
 
 /obj/vehicle/sealed/mecha/golden_gardren_base/take_damage(damage_amount, damage_type = BRUTE, damage_flag = "", sound_effect = TRUE, attack_dir, armour_penetration = 0)
 	var/datum/component/golden_gardren_shield/shield = GetComponent(/datum/component/golden_gardren_shield)

@@ -22,7 +22,7 @@
 	mecha_flags = CAN_STRAFE | IS_ENCLOSED | HAS_LIGHTS | BEACON_TRACKABLE | BEACON_CONTROLLABLE
 	mech_type = EXOSUIT_MODULE_SAVANNAH
 	movedelay = 3
-	max_integrity = 450 //really tanky, like damn
+	max_integrity = 480
 	armor_type = /datum/armor/mecha_savannah_ivanov
 	max_temperature = 30000
 	force = 30
@@ -123,7 +123,7 @@
  * the other way the loop ends is if charge level (var it's ticking up) gets to SKYFALL_CHARGELEVEL_LAUNCH, in which case it ends the loop and does the ability.
  */
 /datum/action/vehicle/sealed/mecha/skyfall/proc/skyfall_charge_loop()
-	if(!do_after(owner, SKYFALL_SINGLE_CHARGE_TIME, target = chassis))
+	if(!do_after(owner, SKYFALL_SINGLE_CHARGE_TIME, target = chassis) || chassis.power_failed)
 		abort_skyfall()
 		return
 	skyfall_charge_level++

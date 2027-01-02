@@ -7,43 +7,31 @@
  * Basically the tldr is that mechs are less flexible so we encourage good positioning, pretty simple
  * ## Armor modules
  * Pretty simple, adds armor, you can choose against what
- * ## Internal damage
- * When taking damage will force you to take some time to repair, encourages improvising in a fight
- * Targeting different def zones will damage them to encurage a more strategic approach to fights
- * where they target the "dangerous" modules
+ * ## Local damage
+ * Distribute post-armor hits between the targeted part and the hull.
  */
 
-/// tries to damage mech equipment depending on damage and where is being targeted
-/obj/vehicle/sealed/mecha/proc/try_damage_component(damage, def_zone)
-	if(damage < component_damage_threshold)
-		return
-	var/obj/item/mecha_parts/mecha_equipment/gear
-	switch(def_zone)
-		if(BODY_ZONE_L_ARM)
-			gear = equip_by_category[MECHA_L_ARM]
-		if(BODY_ZONE_R_ARM)
-			gear = equip_by_category[MECHA_R_ARM]
-	if(!gear)
-		return
-	var/component_health = gear.get_integrity()
-	// always leave at least 1 health
-	var/damage_to_deal = min(component_health - 1, damage)
-	if(damage_to_deal <= 0)
-		return
-
-	gear.take_damage(damage_to_deal)
-	if(gear.get_integrity() <= 1)
-		to_chat(occupants, "[icon2html(src, occupants)][span_danger("[gear] is critically damaged!")]")
-		playsound(src, gear.destroy_sound, 50)
-
 /obj/vehicle/sealed/mecha/take_damage(damage_amount, damage_type = BRUTE, damage_flag = "", sound_effect = TRUE, attack_dir, armour_penetration = 0)
-	var/damage_taken = ..()
-	if(damage_taken <= 0 || atom_integrity < 0)
+	var/zone = incoming_damage_zone
+	incoming_damage_zone = null
+	if(!get_integrity()) // Emergency ejection may still be counting down.
+		return 0
+	var/damage_taken = resolve_incoming_damage(damage_amount, damage_type, damage_flag, sound_effect, attack_dir, armour_penetration)
+	if(damage_taken <= 0 || QDELETED(src))
 		return damage_taken
 
-	diag_hud_set_mechhealth()
+	// Only a direct hit on an already open hull reaches the driver, never transferred damage.
+	if(zone && !part_integrity[BODY_ZONE_CHEST])
+		var/target_zone = part_zone(zone)
+		if(target_zone == BODY_ZONE_CHEST)
+			return damage_exposed_pilot(damage_taken, damage_type, damage_flag, armour_penetration)
+		if(part_severity(target_zone) == 2)
+			return 0
+	try_damage_component(damage_taken, zone, damage_flag)
+	if(QDELETED(src) || !get_integrity())
+		return damage_taken
+
 	spark_system?.start()
-	try_deal_internal_damage(damage_taken)
 	if(damage_taken >= 5 || prob(33))
 		to_chat(occupants, "[icon2html(src, occupants)][span_userdanger("Taking damage!")]")
 	log_message("Took [damage_taken] points of damage. Damage type: [damage_type]", LOG_MECHA)
@@ -113,33 +101,15 @@
 	log_message("Hit by [AM].", LOG_MECHA, color="red")
 	return ..()
 
-/obj/vehicle/sealed/mecha/projectile_hit(obj/projectile/hitting_projectile, def_zone, piercing_hit, blocked)
-	// Determine our potential to shoot through the mech and into the cockpit, hitting the pilot
-	var/kill_the_meat = hitting_projectile.armour_penetration
-	if(hitting_projectile.armor_flag)
-		kill_the_meat -= get_armor_rating(hitting_projectile.armor_flag)
-	kill_the_meat = clamp(kill_the_meat, 0, 100)
-	// Allows bullets to hit the pilot of open-canopy mechs, or if the bullet penetrates to the pilot, or the bullet can pass through structures
-	if (!LAZYLEN(occupants) || (mecha_flags & SILICON_PILOT))
-		return ..()
-	if (def_zone != BODY_ZONE_HEAD && def_zone != BODY_ZONE_CHEST)
-		return ..()
-	if ((mecha_flags & IS_ENCLOSED) && !(kill_the_meat && prob(kill_the_meat) && !(mecha_flags & CANNOT_OVERPENETRATE)) && !(hitting_projectile.pass_flags & (PASSSTRUCTURE|PASSVEHICLE)))
-		return ..()
-	var/mob/living/hitmob = pick(occupants)
-	return hitmob.projectile_hit(hitting_projectile, def_zone, piercing_hit) //If we've passed any of the above conditions, the pilot can be hit
-
+/// Resolve the projectile against the chassis first, even for an open cockpit.
 /obj/vehicle/sealed/mecha/bullet_act(obj/projectile/hitting_projectile, def_zone, piercing_hit, blocked = null)
+	var/previous_zone = incoming_damage_zone
+	incoming_damage_zone = def_zone
 	. = ..()
+	incoming_damage_zone = previous_zone
+	if(QDELETED(src))
+		return .
 	log_message("Hit by projectile. Type: [hitting_projectile]([hitting_projectile.damage_type]).", LOG_MECHA, color="red")
-	// yes we *have* to run the armor calc proc here I love tg projectile code too
-	try_damage_component(run_atom_armor(
-		damage_amount = hitting_projectile.damage,
-		damage_type = hitting_projectile.damage_type,
-		damage_flag = hitting_projectile.armor_flag,
-		attack_dir = REVERSE_DIR(hitting_projectile.dir),
-		armour_penetration = hitting_projectile.armour_penetration,
-	), def_zone)
 
 /obj/vehicle/sealed/mecha/ex_act(severity, target)
 	log_message("Affected by explosion of severity: [severity].", LOG_MECHA, color="red")
@@ -174,16 +144,26 @@
 /// A chassis without a capacitor gets no extra EMP resistance.
 /obj/vehicle/sealed/mecha/emp_act(severity)
 	. = ..()
-	if (. & EMP_PROTECT_SELF)
+	if((. & EMP_PROTECT_SELF) || !get_integrity())
 		return
 
-	var/mecha_explodies_vulnerability = severity * (capacitor?.rating || /obj/item/stock_parts/capacitor::rating)
-
+	var/attenuation = severity * (capacitor?.rating || /obj/item/stock_parts/capacitor::rating)
 	if(get_charge())
-		use_energy(round((cell.maxcharge / 2) / mecha_explodies_vulnerability, 1))
+		use_energy(round((cell.maxcharge / 2) / attenuation, 1))
 
-	var/how_hard_are_we_explodies = rand(MECH_EMP_DAMAGE_LOWER, MECH_EMP_DAMAGE_UPPER)
-	take_damage(how_hard_are_we_explodies / mecha_explodies_vulnerability, BURN)
+	// Resolve one pulse, without selecting a random limb or striking the generator twice.
+	var/pulse = rand(MECH_EMP_DAMAGE_LOWER, MECH_EMP_DAMAGE_UPPER) / attenuation
+	var/damage = resolve_incoming_damage(pulse, BURN, "", TRUE, null, 0)
+	if(QDELETED(src))
+		return
+	if(damage > 0)
+		// The bus has considerably fewer HP than a mounted module.
+		if(!(. & EMP_PROTECT_WIRES))
+			damage_part(BODY_ZONE_PRECISE_GROIN, damage * 0.25)
+		if(!(. & EMP_PROTECT_CONTENTS))
+			for(var/obj/item/mecha_parts/mecha_equipment/module in flat_equipment)
+				module.damage_module(damage, BURN)
+		spark_system?.start()
 
 	log_message("EMP detected", LOG_MECHA, color="red")
 
@@ -228,17 +208,6 @@
 		return parts.try_attach_part(user, src, TRUE)
 	return ..()
 
-/obj/vehicle/sealed/mecha/attackby(obj/item/weapon, mob/living/user, list/modifiers, list/attack_modifiers)
-	. = ..()
-	//If our weapon that we are hitting the mech with has armour penetration, we could potentially get a hit in on the occupant
-	var/peeling_the_onion = clamp(weapon.armour_penetration - (get_armor_rating(MELEE)/2), 0, 100)
-
-	if(peeling_the_onion && prob(peeling_the_onion) && !(mecha_flags & CANNOT_OVERPENETRATE) \
-		&& LAZYLEN(occupants) \
-		&& !(mecha_flags & SILICON_PILOT))
-		var/mob/living/hitmob = pick(occupants)
-		weapon.melee_attack_chain(user, hitmob, modifiers, list("[FORCE_MULTIPLIER]" = (peeling_the_onion/100), "[SILENCE_DEFAULT_MESSAGES]" = TRUE)) //Perform an extra attack on the occupant if all the above conditions pass
-
 /obj/vehicle/sealed/mecha/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
 	if(istype(tool, /obj/item/brain_processor))
 		if(!mmi_move_inside(tool,user))
@@ -269,6 +238,10 @@
 	if(istype(tool, /obj/item/mecha_parts))
 		var/obj/item/mecha_parts/part = tool
 		return part.try_attach_part(user, src, FALSE)
+
+	if(istype(tool, /obj/item/stack/cable_coil) && can_service_panel(user))
+		repair_modules(user, tool)
+		return ITEM_INTERACT_SUCCESS
 
 	if(is_wire_tool(tool) && (mecha_flags & PANEL_OPEN))
 		if(user.combat_mode)
@@ -354,8 +327,10 @@
 	if(!final_force)
 		return 0
 
+	var/previous_zone = incoming_damage_zone
+	incoming_damage_zone = (isanimal_or_basicmob(user) && !user.client) ? null : user.zone_selected
 	var/damage_taken = take_damage(final_force, attacking_item.damtype, MELEE, 1, get_dir(src, user))
-	try_damage_component(damage_taken, user.zone_selected)
+	incoming_damage_zone = previous_zone
 
 	var/hit_verb = length(attacking_item.attack_verb_simple) ? "[pick(attacking_item.attack_verb_simple)]" : "hit"
 	user.visible_message(
@@ -370,15 +345,16 @@
 	return damage_taken
 
 /obj/vehicle/sealed/mecha/attack_generic(mob/user, damage_amount, damage_type, damage_flag, effects, armor_penetration)
+	var/previous_zone = incoming_damage_zone
+	incoming_damage_zone = (isanimal_or_basicmob(user) && !user.client) ? null : user.zone_selected
 	. = ..()
-	if(.)
-		try_damage_component(., user.zone_selected)
-		diag_hud_set_mechhealth()
+	incoming_damage_zone = previous_zone
 
 /obj/vehicle/sealed/mecha/examine(mob/user)
 	. = ..()
 	if(mecha_flags & PANEL_OPEN)
 		. += span_notice("The panel is open. You could use a <b>crowbar</b> to eject parts or lock the panel back with a <b>screwdriver</b>.")
+		. += span_notice("Используйте <b>сварку</b> для ремонта выбранного узла и <b>моток кабеля</b> для ремонта модулей (1 ед. за цикл до 30 HP). Для доступа к проводке используйте <b>мультитул</b>.")
 	else
 		. += span_notice("You could unlock the maintenance cover with a <b>screwdriver</b>.")
 
@@ -436,12 +412,52 @@
 	diag_hud_set_mechcell()
 	tool.play_tool_sound(src)
 
+/obj/vehicle/sealed/mecha/proc/repair_modules(mob/living/user, obj/item/stack/cable_coil/cable)
+	if(DOING_INTERACTION(user, src) || user.get_active_held_item() != cable || cable.get_amount() < 1)
+		return
+	var/list/options = list()
+	for(var/obj/item/mecha_parts/mecha_equipment/module as anything in flat_equipment)
+		if(module.takes_module_damage && module.get_integrity() < module.max_integrity)
+			options["[length(options) + 1]. [module.name] ([round(module.get_integrity_percentage() * 100)]%)"] = module
+	if(!length(options))
+		balloon_alert(user, "неисправностей нет")
+		return
+	var/selected = length(options) == 1 ? options[1] : tgui_input_list(user, "Выберите повреждённый модуль", "Внешний ремонт", options)
+	if(!selected || DOING_INTERACTION(user, src))
+		return
+	var/obj/item/mecha_parts/mecha_equipment/equipment = options[selected]
+	while(can_repair_module(user, cable, equipment))
+		if(!do_after(user, 1 SECONDS, target = src) || !can_repair_module(user, cable, equipment))
+			return
+		if(!cable.use(1))
+			return
+		equipment.repair_damage(30)
+
+/obj/vehicle/sealed/mecha/proc/can_repair_module(mob/living/user, obj/item/stack/cable_coil/cable, obj/item/mecha_parts/mecha_equipment/equipment)
+	return can_service_panel(user) && !QDELETED(cable) && user.get_active_held_item() == cable && cable.get_amount() >= 1 \
+		&& !QDELETED(equipment) && equipment.chassis == src && (equipment in flat_equipment) \
+		&& equipment.takes_module_damage && equipment.get_integrity() < equipment.max_integrity
+
 /obj/vehicle/sealed/mecha/welder_act(mob/living/user, obj/item/W)
-	if(user.combat_mode)
+	if(user.combat_mode || (user in occupants) || contains(user))
 		return
 	. = TRUE
 	if(DOING_INTERACTION(user, src))
 		balloon_alert(user, "you're already repairing this!")
+		return
+	var/zone = part_zone(user.zone_selected)
+	if((mecha_flags & PANEL_OPEN) && (zone in part_integrity) && part_integrity[zone] < part_capacity[zone])
+		if(!W.tool_start_check(user, amount = 1, heat_required = HIGH_TEMPERATURE_REQUIRED))
+			return
+		balloon_alert(user, "ремонт узла...")
+		while(part_integrity[zone] < part_capacity[zone])
+			if(!W.use_tool(src, user, 1 SECONDS, amount = 1, volume = 50))
+				return
+			if(!can_service_panel(user) || part_zone(user.zone_selected) != zone)
+				return
+			if(!repair_part(zone))
+				return
+		balloon_alert(user, "узел восстановлен")
 		return
 	if(atom_integrity >= max_integrity)
 		balloon_alert(user, "it's not damaged!")
@@ -453,8 +469,9 @@
 	var/did_the_thing = FALSE
 	while(atom_integrity < max_integrity)
 		if(W.use_tool(src, user, 2.5 SECONDS, volume=50))
+			if(QDELETED(src) || (user in occupants) || contains(user) || user.combat_mode || !repair_damage(10))
+				break
 			did_the_thing = TRUE
-			repair_damage(10)
 			audible_message(span_hear("You hear welding."))
 		else
 			break
@@ -465,24 +482,28 @@
 		user.balloon_alert_to_viewers("stopped welding [src]", "interrupted the repair!")
 
 /obj/vehicle/sealed/mecha/proc/full_repair(charge_cell)
+	if(!get_integrity())
+		return
 	repair_damage(max_integrity)
+	for(var/obj/item/mecha_parts/mecha_equipment/module in flat_equipment)
+		if(module.takes_module_damage)
+			module.repair_damage(module.max_integrity)
 	if(cell && charge_cell)
 		cell.charge = cell.maxcharge
 		diag_hud_set_mechcell()
-	if(internal_damage & MECHA_INT_FIRE)
-		clear_internal_damage(MECHA_INT_FIRE)
-	if(internal_damage & MECHA_INT_TEMP_CONTROL)
-		clear_internal_damage(MECHA_INT_TEMP_CONTROL)
-	if(internal_damage & MECHA_INT_SHORT_CIRCUIT)
-		clear_internal_damage(MECHA_INT_SHORT_CIRCUIT)
-	if(internal_damage & MECHA_CABIN_AIR_BREACH)
-		clear_internal_damage(MECHA_CABIN_AIR_BREACH)
-	if(internal_damage & MECHA_INT_CONTROL_LOST)
-		clear_internal_damage(MECHA_INT_CONTROL_LOST)
 
 /obj/vehicle/sealed/mecha/repair_damage(amount)
-	. = ..()
-	diag_hud_set_mechhealth()
+	if(amount <= 0 || !get_integrity())
+		return 0
+	var/before = get_integrity()
+	for(var/zone in part_integrity)
+		var/restored = min(amount, part_capacity[zone] - part_integrity[zone])
+		part_integrity[zone] += restored
+		amount -= restored
+		if(amount <= 0)
+			break
+	sync_part_integrity()
+	return get_integrity() - before
 
 /obj/vehicle/sealed/mecha/narsie_act()
 	emp_act(EMP_HEAVY)

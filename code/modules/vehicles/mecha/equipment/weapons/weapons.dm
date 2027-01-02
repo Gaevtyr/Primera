@@ -1,5 +1,6 @@
 /obj/item/mecha_parts/mecha_equipment/weapon
 	name = "mecha weapon"
+	takes_module_damage = FALSE
 	abstract_type = /obj/item/mecha_parts/mecha_equipment/weapon
 	range = MECHA_RANGED
 	equipment_slot = MECHA_WEAPON
@@ -60,7 +61,7 @@
 	var/newtonian_target = dir2angle(REVERSE_DIR(chassis.dir))
 	. = ..()//start the cooldown early because of sleeps
 	for(var/projectiles_to_shoot in 1 to projectiles_per_shot)
-		if(energy_drain && !chassis.has_charge(energy_drain))//in case we run out of energy mid-burst, such as emp
+		if(is_inoperable() || (energy_drain && !chassis.has_charge(energy_drain))) // in case we run out of energy mid-burst, such as emp
 			break
 		var/spread = 0
 		if(variance)

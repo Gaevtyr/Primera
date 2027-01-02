@@ -48,7 +48,7 @@ GLOBAL_LIST_EMPTY(golden_gardren_busy)
 	if(!isturf(golden.loc) || !isturf(gardren.loc) || golden.z != gardren.z || get_dist(golden, gardren) > 1)
 		return "мехи должны стоять рядом"
 	for(var/obj/vehicle/sealed/mecha/golden_gardren_base/mech as anything in list(golden, gardren))
-		if(mech.get_integrity() <= 0 || mech.completely_disabled)
+		if(mech.get_integrity() <= 0 || mech.completely_disabled || mech.power_failed)
 			return "[mech.name] неисправен"
 		if(mech.is_currently_ejecting || golden_gardren_is_ejecting(mech) || !COOLDOWN_FINISHED(mech, transformation_cooldown))
 			return "[mech.name] занят"

@@ -8,13 +8,12 @@ import {
   Stack,
 } from 'tgui-core/components';
 import { formatSiUnit } from 'tgui-core/format';
-
-import { useBackend } from '../../backend';
-import { useSharedState } from '../../backend';
+import { useBackend, useSharedState } from '../../backend';
 import { Window } from '../../layouts';
 import { logger } from '../../logging';
 import { AccessConfig } from '../common/AccessConfig';
 import { AlertPane } from './AlertPane';
+import { DamageMap, integrityColor } from './DamageMap';
 import type { MainData } from './data';
 import { ModulesPane } from './ModulesPane';
 
@@ -24,11 +23,11 @@ export const Mecha = (props) => {
     'showModuleList',
     true,
   );
-  const mainWidth = 400;
-  const equipmentWidth = 400;
+  const mainWidth = 480;
+  const equipmentWidth = 380;
   const windowWidth = mainWidth + (showModuleList ? equipmentWidth : 0);
   return (
-    <Window theme={data.ui_theme} width={windowWidth} height={560}>
+    <Window theme={data.ui_theme} width={windowWidth} height={630}>
       <Window.Content>
         <Content />
       </Window.Content>
@@ -39,6 +38,9 @@ export const Mecha = (props) => {
 export const Content = (props) => {
   const { act, data } = useBackend<MainData>();
   const [edit_access, editAccess] = useState(false);
+  const damaged = data.parts.filter((part) => part.integrity < 100);
+  const [showParts, setShowParts] = useState(true);
+  const hasFailure = damaged.some((part) => part.severity === 2);
   const {
     name,
     mecha_flags,
@@ -54,14 +56,33 @@ export const Content = (props) => {
   const id_lock = mecha_flags & mechflag_keys.ID_LOCK_ON;
   return (
     <Stack fill>
-      <Stack.Item grow={1}>
-        <Stack vertical fill minWidth='270px'>
+      <Stack.Item basis="346px" style={{ minWidth: '284px' }}>
+        <Stack vertical fill minWidth="270px">
           <Stack.Item grow overflow="hidden">
             <Section
               fill
+              scrollable
               title={name}
               buttons={
                 <>
+                  {!!data.scanmod_rating && (
+                    <Button
+                      icon={showParts ? 'eye' : 'heart-pulse'}
+                      color={
+                        hasFailure
+                          ? 'bad'
+                          : damaged.length
+                            ? 'average'
+                            : undefined
+                      }
+                      tooltip={
+                        showParts ? 'Вид экзокостюма' : 'Диагностика узлов'
+                      }
+                      onClick={() => setShowParts(!showParts)}
+                    >
+                      {showParts ? 'Вид' : `Узлы ${damaged.length || ''}`}
+                    </Button>
+                  )}
                   <Button
                     icon="edit"
                     tooltip="Rename"
@@ -82,14 +103,18 @@ export const Content = (props) => {
             >
               <Stack fill vertical>
                 <Stack.Item>
-                  <ByondUi
-                    height="170px"
-                    params={{
-                      id: mech_view,
-                      zoom: 5,
-                      type: 'map',
-                    }}
-                  />
+                  {data.scanmod_rating && showParts ? (
+                    <DamageMap />
+                  ) : (
+                    <ByondUi
+                      height="236px"
+                      params={{
+                        id: mech_view,
+                        zoom: 5,
+                        type: 'map',
+                      }}
+                    />
+                  )}
                 </Stack.Item>
                 <Stack.Item>
                   <LabeledList>
@@ -137,7 +162,7 @@ export const Content = (props) => {
           </Stack.Item>
         </Stack>
       </Stack.Item>
-      <Stack.Item grow={2}>
+      <Stack.Item grow basis={0} style={{ minWidth: 0 }}>
         {edit_access ? (
           <AccessConfig
             accesses={regions}
@@ -170,7 +195,16 @@ export const Content = (props) => {
 
 const PowerBar = (props) => {
   const { act, data } = useBackend<MainData>();
-  const { power_level, power_max } = data;
+  const { power_level, power_max, power_failed } = data;
+  if (power_failed) {
+    return (
+      <LabeledList.Item label="Power">
+        <ProgressBar value={0} color="bad">
+          Отказ питания
+        </ProgressBar>
+      </LabeledList.Item>
+    );
+  }
   return (
     <LabeledList.Item label="Power">
       <ProgressBar
@@ -202,19 +236,19 @@ const IntegrityBar = (props) => {
   const { act, data } = useBackend<MainData>();
   const { integrity, integrity_max, scanmod_rating } = data;
   return (
-    <LabeledList.Item label="Integrity">
+    <LabeledList.Item label="Прочность">
       <ProgressBar
         value={scanmod_rating ? integrity / integrity_max : 0}
-        ranges={{
-          good: [0.5, Infinity],
-          average: [0.25, 0.5],
-          bad: [-Infinity, 0.25],
-        }}
+        color={integrityColor(
+          scanmod_rating && integrity_max > 0
+            ? (100 * integrity) / integrity_max
+            : null,
+        )}
         style={{
           textShadow: '1px 1px 0 black',
         }}
       >
-        {!scanmod_rating ? 'Unknown' : `${integrity} of ${integrity_max}`}
+        {!scanmod_rating ? 'Нет данных' : `${integrity} / ${integrity_max}`}
       </ProgressBar>
     </LabeledList.Item>
   );
@@ -231,7 +265,9 @@ const LightsBar = (props) => {
         icon="lightbulb"
         content={lights_on ? 'On' : 'Off'}
         selected={lights_on}
-        disabled={!has_lights || !power_max || !power_level}
+        disabled={
+          !has_lights || !power_max || !power_level || !!data.power_failed
+        }
         onClick={() => act('toggle_lights')}
       />
     </LabeledList.Item>

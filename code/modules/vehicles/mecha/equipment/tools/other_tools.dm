@@ -155,15 +155,34 @@
 	//how much the armor of the mech is modified by
 	var/datum/armor/armor_mod
 
+	/// atom_fix can be called on every repair tick above the threshold.
+	var/boost_applied = FALSE
+
 /obj/item/mecha_parts/mecha_equipment/armor/attach(obj/vehicle/sealed/mecha/new_mecha, attach_right)
 	. = ..()
-	if (armor_mod)
-		chassis.set_armor(chassis.get_armor().add_other_armor(armor_mod))
+	set_boost(!is_broken())
 
 /obj/item/mecha_parts/mecha_equipment/armor/detach(atom/moveto)
-	if (armor_mod)
-		chassis.set_armor(chassis.get_armor().subtract_other_armor(armor_mod))
+	set_boost(FALSE)
 	return ..()
+
+/obj/item/mecha_parts/mecha_equipment/armor/atom_break(damage_flag)
+	. = ..()
+	set_boost(FALSE)
+
+/obj/item/mecha_parts/mecha_equipment/armor/atom_fix()
+	. = ..()
+	set_boost(TRUE)
+
+/// Apply or revoke the passive bonus once, including when moving a broken plate.
+/obj/item/mecha_parts/mecha_equipment/armor/proc/set_boost(enabled)
+	if(!chassis || boost_applied == enabled)
+		return FALSE
+	boost_applied = enabled
+	if(armor_mod)
+		var/datum/armor/current = chassis.get_armor()
+		chassis.set_armor(enabled ? current.add_other_armor(armor_mod) : current.subtract_other_armor(armor_mod))
+	return TRUE
 
 /obj/item/mecha_parts/mecha_equipment/armor/anticcw_armor_booster
 	name = "exosuit impact cushion plates"
@@ -199,13 +218,17 @@
 	bullet = -10
 	energy = 15
 
-/obj/item/mecha_parts/mecha_equipment/armor/antiemp_armor_booster/attach(obj/vehicle/sealed/mecha/new_mecha, attach_right)
+/obj/item/mecha_parts/mecha_equipment/armor/antiemp_armor_booster/set_boost(enabled)
 	. = ..()
-	chassis.AddElement(/datum/element/empprotection, EMP_PROTECT_WIRES|EMP_NO_EXAMINE)
-
-/obj/item/mecha_parts/mecha_equipment/armor/antiemp_armor_booster/detach(atom/moveto)
-	chassis.RemoveElement(/datum/element/empprotection, EMP_PROTECT_WIRES|EMP_NO_EXAMINE)
-	return ..()
+	if(!.)
+		return
+	for(var/obj/item/mecha_parts/mecha_equipment/armor/antiemp_armor_booster/other in chassis.equip_by_category[MECHA_ARMOR])
+		if(other != src && other.boost_applied)
+			return
+	if(enabled)
+		chassis.AddElement(/datum/element/empprotection, EMP_PROTECT_WIRES|EMP_NO_EXAMINE)
+	else
+		chassis.RemoveElement(/datum/element/empprotection, EMP_PROTECT_WIRES|EMP_NO_EXAMINE)
 
 /obj/item/mecha_parts/mecha_equipment/armor/antiemp_armor_booster/clandestine
 	name = "exosuit hardened ablative insulation"
@@ -220,7 +243,7 @@
 
 /obj/item/mecha_parts/mecha_equipment/repair_droid
 	name = "exosuit repair droid"
-	desc = "An automated repair droid for exosuits. Scans for damage and repairs it. Can fix almost all types of external or internal damage."
+	desc = "Ремонтирует узел с наименьшим процентом прочности."
 	icon_state = "repair_droid"
 	energy_drain = 50
 	range = 0
@@ -232,7 +255,6 @@
 	/// Repaired health per second
 	var/health_boost = 0.5
 	var/icon/droid_overlay
-	var/list/repairable_damage = list(MECHA_INT_TEMP_CONTROL,MECHA_CABIN_AIR_BREACH)
 
 /obj/item/mecha_parts/mecha_equipment/repair_droid/Destroy()
 	STOP_PROCESSING(SSobj, src)
@@ -265,32 +287,26 @@
 
 
 /obj/item/mecha_parts/mecha_equipment/repair_droid/process(seconds_per_tick)
-	if(!chassis)
+	if(!chassis || !active || is_inoperable())
 		return PROCESS_KILL
-	var/h_boost = health_boost * seconds_per_tick
-	var/repaired = FALSE
-	if(chassis.internal_damage & MECHA_INT_SHORT_CIRCUIT)
-		h_boost *= -2
-	else if(chassis.internal_damage && SPT_PROB(8, seconds_per_tick))
-		for(var/int_dam_flag in repairable_damage)
-			if(!(chassis.internal_damage & int_dam_flag))
-				continue
-			chassis.clear_internal_damage(int_dam_flag)
-			repaired = TRUE
-			break
-	if(h_boost<0 || chassis.get_integrity() < chassis.max_integrity)
-		chassis.repair_damage(h_boost)
-		repaired = TRUE
-	if(repaired)
-		if(!chassis.use_energy(energy_drain))
-			active = FALSE
-			return PROCESS_KILL
-	else //no repair needed, we turn off
-		chassis.cut_overlay(droid_overlay)
-		droid_overlay = new(src.icon, icon_state = "repair_droid")
-		chassis.add_overlay(droid_overlay)
-		active = FALSE
-		return PROCESS_KILL
+	if(!chassis.get_integrity() || !chassis.has_charge(energy_drain))
+		return stop_repairing()
+	var/zone = chassis.most_damaged_part()
+	if(!zone || !chassis.use_energy(energy_drain))
+		return stop_repairing()
+	var/budget = health_boost * seconds_per_tick
+	while(zone && budget > 0)
+		var/restored = min(budget, chassis.part_capacity[zone] - chassis.part_integrity[zone])
+		chassis.part_integrity[zone] += restored
+		budget -= restored
+		if(budget > 0)
+			zone = chassis.most_damaged_part()
+	chassis.sync_part_integrity()
+
+/obj/item/mecha_parts/mecha_equipment/repair_droid/proc/stop_repairing()
+	set_active(FALSE)
+	handle_ui_act("toggle")
+	return PROCESS_KILL
 
 
 /////////////////////////////////////////// GENERATOR /////////////////////////////////////////////
@@ -356,7 +372,7 @@
 	return ITEM_INTERACT_SUCCESS
 
 /obj/item/mecha_parts/mecha_equipment/generator/process(seconds_per_tick)
-	if(!chassis)
+	if(!chassis || is_inoperable())
 		active = FALSE
 		return PROCESS_KILL
 	if(!fuel?.amount)
@@ -426,7 +442,9 @@
 	return ..()
 
 /obj/item/mecha_parts/mecha_equipment/thrusters/attach(obj/vehicle/sealed/mecha/new_mecha, attach_right = FALSE)
-	new_mecha.active_thrusters = src //Enable by default
+	if(!new_mecha.power_failed && !is_broken())
+		active = TRUE
+		new_mecha.active_thrusters = src
 	return ..()
 
 /obj/item/mecha_parts/mecha_equipment/thrusters/detach(atom/moveto)
@@ -499,7 +517,7 @@
 /obj/item/mecha_parts/mecha_equipment/thrusters/ion/thrust(movement_dir)
 	if(!chassis)
 		return FALSE
-	if(chassis.use_energy(chassis.step_energy_drain))
+	if(chassis.use_energy(chassis.damaged_step_cost()))
 		generate_effect(movement_dir)
 		return TRUE
 	return FALSE

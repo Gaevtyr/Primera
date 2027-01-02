@@ -75,7 +75,7 @@
 /obj/vehicle/sealed/mecha/vehicle_move(direction, forcerotate = FALSE)
 	if(!COOLDOWN_FINISHED(src, cooldown_vehicle_move))
 		return FALSE
-	COOLDOWN_START(src, cooldown_vehicle_move, modified_move_delay(movedelay)) // BANDASTATION EDIT - Vehicle speed
+	COOLDOWN_START(src, cooldown_vehicle_move, damaged_move_delay())
 	if(completely_disabled)
 		return FALSE
 
@@ -94,8 +94,8 @@
 
 	var/olddir = dir
 
-	if(internal_damage & MECHA_INT_CONTROL_LOST)
-		direction = pick(GLOB.alldirs)
+	if(steering_lost())
+		direction = pick(allow_diagonal_movement ? GLOB.alldirs : GLOB.cardinals)
 
 	//only mechs with diagonal movement may move diagonally
 	if(!allow_diagonal_movement && ISDIAGONALDIR(direction))
@@ -117,7 +117,7 @@
 		if(keyheld || !pivot_step) //If we pivot step, we don't return here so we don't just come to a stop
 			return TRUE
 
-	set_glide_size(DELAY_TO_GLIDE_SIZE(modified_move_delay(movedelay))) // BANDASTATION EDIT - Vehicle speed
+	set_glide_size(DELAY_TO_GLIDE_SIZE(damaged_move_delay()))
 	//Otherwise just walk normally
 	. = try_step_multiz(direction)
 
@@ -126,7 +126,7 @@
 
 /// Check if anything is blocking our movement
 /obj/vehicle/sealed/mecha/proc/can_move(direction)
-	if(toppled)
+	if(power_failed || toppled)
 		return FALSE
 
 	var/obj/machinery/portable_atmospherics/canister/internal_tank = get_internal_tank()
@@ -150,7 +150,7 @@
 			TIMER_COOLDOWN_START(src, COOLDOWN_MECHA_MESSAGE, 2 SECONDS)
 		return FALSE
 
-	if((step_energy_drain != 0) && !use_energy(step_energy_drain))
+	if((step_energy_drain != 0) && !use_energy(damaged_step_cost()))
 		if(TIMER_COOLDOWN_FINISHED(src, COOLDOWN_MECHA_MESSAGE))
 			to_chat(occupants, "[icon2html(src, occupants)][span_warning("Insufficient power to move!")]")
 			TIMER_COOLDOWN_START(src, COOLDOWN_MECHA_MESSAGE, 2 SECONDS)

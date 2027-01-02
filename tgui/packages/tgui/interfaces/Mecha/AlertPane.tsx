@@ -10,30 +10,74 @@ import {
 import { useBackend } from '../../backend';
 import type { MainData } from './data';
 
-export const InternalDamageToDamagedDesc = {
-  MECHA_INT_FIRE: 'Internal fire detected',
-  MECHA_INT_TEMP_CONTROL: 'Thermoregulator offline',
-  MECHA_CABIN_AIR_BREACH: 'Cabin breach detected',
-  MECHA_INT_CONTROL_LOST: 'Motors damaged',
-  MECHA_INT_SHORT_CIRCUIT: 'Circuits shorted',
-};
+function hullStatus(data: MainData, hull: number) {
+  if (hull === 2) return 'Пилот уязвим';
+  if (!data.enclosed) return hull ? 'Повреждён' : 'Открытая кабина';
+  if (data.cabin_breach) {
+    return data.cabin_sealed ? 'Утечка воздуха' : 'Пробоина';
+  }
+  return hull ? 'Терморегулятор отключён' : 'Исправен';
+}
 
-export const InternalDamageToNormalDesc = {
-  MECHA_INT_FIRE: 'No internal fires detected',
-  MECHA_INT_TEMP_CONTROL: 'Thermoregulator active',
-  MECHA_CABIN_AIR_BREACH: 'Cabin sealing intact',
-  MECHA_INT_CONTROL_LOST: 'Motors active',
-  MECHA_INT_SHORT_CIRCUIT: 'Circuits operational',
-};
+function getStatus(data: MainData) {
+  const severity = (zone: MainData['parts'][number]['zone']) =>
+    data.parts.find((part) => part.zone === zone)?.severity ?? 0;
+  const hull = severity('chest');
+  const head = severity('head');
+  const arms = [severity('l_arm'), severity('r_arm')];
+  const legs = [severity('l_leg'), severity('r_leg')];
+  const rows: [string, number, string][] = [
+    [
+      'Корпус',
+      data.cabin_breach ? 2 : hull,
+      hullStatus(data, hull),
+    ],
+    [
+      'Питание',
+      data.power_failed || data.power_fire ? 2 : data.power_short ? 1 : 0,
+      data.power_failed
+        ? 'Мех обесточен'
+        : data.power_fire
+          ? 'Замыкание и пожар'
+          : data.power_short
+            ? 'Короткое замыкание'
+            : 'В норме',
+    ],
+    ['Наведение', head, ['В норме', 'Цикл модулей +25%', 'Сбой прицела'][head]],
+  ];
+  if (data.parts.some(({ zone }) => zone.endsWith('_arm'))) {
+    const failed = arms.filter((value) => value === 2).length;
+    rows.push([
+      'Руки',
+      Math.max(...arms),
+      failed === 2
+        ? 'Обе отключены'
+        : failed
+          ? arms[0] === 2
+            ? 'Левая отключена'
+            : 'Правая отключена'
+          : arms.some(Boolean)
+            ? 'Задержка действий'
+            : 'В норме',
+    ]);
+  }
+  const penalty = (legs[0] + legs[1]) * 25;
+  rows.push([
+    'Ходовая',
+    Math.max(...legs),
+    data.steering_lost
+      ? 'Потеря управления'
+      : penalty
+        ? `Время шага +${penalty}%`
+        : 'В норме',
+  ]);
+  return rows;
+}
 
 export const AlertPane = (props) => {
   const { act, data } = useBackend<MainData>();
   const {
-    internal_damage,
-    internal_damage_keys,
-    servo_rating,
     scanmod_rating,
-    capacitor_rating,
     can_use_overclock,
     overclock_safety_available,
     overclock_safety,
@@ -42,12 +86,13 @@ export const AlertPane = (props) => {
   } = data;
   return (
     <Section
-      title="Status"
+      title="Состояние"
       buttons={
         (!!overclock_mode || !!can_use_overclock) && (
           <>
             <Button
               icon="forward"
+              disabled={!!data.power_failed}
               onClick={() => !!can_use_overclock && act('toggle_overclock')}
               color={
                 overclock_mode &&
@@ -58,8 +103,8 @@ export const AlertPane = (props) => {
                     : 'good')
               }
             >
-              {overclock_mode ? "Overclocking " : "Overclock "}
-              ({Math.round(Math.max(overclock_temp_percentage * 100, 0))}%)
+              {overclock_mode ? 'Overclocking ' : 'Overclock '}(
+              {Math.round(Math.max(overclock_temp_percentage * 100, 0))}%)
             </Button>
             {!!overclock_safety_available && (
               <Button
@@ -84,48 +129,23 @@ export const AlertPane = (props) => {
       <Stack vertical>
         {!scanmod_rating ? (
           <Box height={8}>
-            <Dimmer>Scanning module missing.</Dimmer>
+            <Dimmer>Нет сканирующего модуля.</Dimmer>
           </Box>
         ) : (
-          Object.keys(internal_damage_keys).map((t) => (
-            <Stack.Item key={t}>
+          getStatus(data).map(([name, level, status]) => (
+            <Stack.Item key={name}>
               <Stack justify="space-between">
                 <Stack.Item>
-                  <Box
-                    color={
-                      internal_damage & internal_damage_keys[t]
-                        ? 'red'
-                        : 'green'
-                    }
-                  >
-                    <Icon
-                      mr={1}
-                      name={
-                        internal_damage & internal_damage_keys[t]
-                          ? 'warning'
-                          : 'check'
-                      }
-                    />
-                    {internal_damage & internal_damage_keys[t]
-                      ? InternalDamageToDamagedDesc[t]
-                      : InternalDamageToNormalDesc[t]}
-                  </Box>
+                  <Icon
+                    mr={1}
+                    color={['good', 'average', 'bad'][level]}
+                    name={level ? 'triangle-exclamation' : 'check'}
+                  />
+                  {name}
                 </Stack.Item>
-                {!!(internal_damage & internal_damage_keys[t]) && (
-                  <Stack.Item>
-                    <Button
-                      my="-4px"
-                      onClick={() =>
-                        act('repair_int_damage', {
-                          flag: internal_damage_keys[t],
-                        })
-                      }
-                      color={'red'}
-                    >
-                      Repair
-                    </Button>
-                  </Stack.Item>
-                )}
+                <Stack.Item color={['good', 'average', 'bad'][level]}>
+                  {status}
+                </Stack.Item>
               </Stack>
             </Stack.Item>
           ))

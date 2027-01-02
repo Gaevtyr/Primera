@@ -13,11 +13,22 @@ export type MainData = {
   name: string;
   integrity: number;
   integrity_max: number;
+  power_failed: BooleanLike;
   power_level: number;
   power_max: number;
   mecha_flags: number;
-  internal_damage: number;
-  internal_damage_keys: string[];
+  cabin_breach: BooleanLike;
+  power_short: BooleanLike;
+  power_fire: BooleanLike;
+  steering_lost: BooleanLike;
+  parts: {
+    zone: 'chest' | 'head' | 'groin' | 'l_arm' | 'r_arm' | 'l_leg' | 'r_leg';
+    name: string;
+    integrity: number;
+    hp: number;
+    max_hp: number;
+    severity: 0 | 1 | 2;
+  }[];
   mechflag_keys: Record<string, number>;
 
   can_use_overclock: BooleanLike;
@@ -51,6 +62,8 @@ export type MainData = {
   dna_lock: string | null;
   weapons_safety: BooleanLike;
   mech_view: string;
+  chassis_model: string;
+  chassis_sprite: string;
   modules: MechModule[];
   selected_module_index: number;
   sheet_material_amount: number;
@@ -63,6 +76,9 @@ export type MechModule = {
   icon: string;
   name: string;
   detachable: BooleanLike;
+  integrity: number | null;
+  broken: BooleanLike;
+  mount_disabled: BooleanLike;
   can_be_toggled: BooleanLike;
   can_be_triggered: BooleanLike;
   active: BooleanLike;

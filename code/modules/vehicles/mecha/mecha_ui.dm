@@ -35,6 +35,9 @@
 /obj/vehicle/sealed/mecha/ui_static_data(mob/user)
 	var/list/data = list()
 	data["ui_theme"] = ui_theme
+	// Use the current chassis without equipment overlays. Always face the pilot's right towards screen left.
+	data["chassis_model"] = base_icon_state
+	data["chassis_sprite"] = icon2base64(icon(icon, icon_state, SOUTH, 1))
 	//same thresholds as in air alarm
 	data["cabin_pressure_warning_min"]  = WARNING_LOW_PRESSURE
 	data["cabin_pressure_hazard_min"]  = HAZARD_LOW_PRESSURE
@@ -52,13 +55,6 @@
 		"ID_LOCK_ON" = ID_LOCK_ON,
 		"LIGHTS_ON" = LIGHTS_ON,
 		"HAS_LIGHTS" = HAS_LIGHTS,
-	)
-	data["internal_damage_keys"] = list(
-		"MECHA_INT_FIRE" = MECHA_INT_FIRE,
-		"MECHA_INT_TEMP_CONTROL" = MECHA_INT_TEMP_CONTROL,
-		"MECHA_CABIN_AIR_BREACH" = MECHA_CABIN_AIR_BREACH,
-		"MECHA_INT_CONTROL_LOST" = MECHA_INT_CONTROL_LOST,
-		"MECHA_INT_SHORT_CIRCUIT" = MECHA_INT_SHORT_CIRCUIT,
 	)
 	data["diagnostic_status"] = HAS_TRAIT(src, TRAIT_MECHA_DIAGNOSTIC_CREATED)
 
@@ -81,10 +77,26 @@
 	data["name"] = name
 	data["integrity"] = atom_integrity
 	data["integrity_max"] = max_integrity
+	data["power_failed"] = power_failed
 	data["power_level"] = cell?.charge
 	data["power_max"] = cell?.maxcharge
 	data["mecha_flags"] = mecha_flags
-	data["internal_damage"] = internal_damage
+	data["cabin_breach"] = has_cabin_breach()
+	data["power_short"] = has_power_short()
+	data["power_fire"] = has_power_fire()
+	data["steering_lost"] = steering_lost()
+	var/list/parts = list()
+	if(scanmod?.rating)
+		for(var/zone in part_integrity)
+			parts += list(list(
+				"zone" = zone,
+				"name" = part_name(zone),
+				"integrity" = part_percent(zone),
+				"hp" = round(part_integrity[zone], DAMAGE_PRECISION),
+				"max_hp" = part_capacity[zone],
+				"severity" = part_severity(zone),
+			))
+	data["parts"] = parts
 
 	data["can_use_overclock"] = can_use_overclock
 	data["overclock_safety_available"] = overclock_safety_available
@@ -134,12 +146,14 @@
 						"name" = module.name,
 						"desc" = module.desc,
 						"detachable" = module.detachable,
-						"integrity" = (module.get_integrity()/module.max_integrity),
+						"integrity" = module.takes_module_damage ? (module.get_integrity() / module.max_integrity) : null,
+						"broken" = module.is_broken(),
+						"mount_disabled" = module.mount_severity() == 2,
 						"can_be_toggled" = module.can_be_toggled,
 						"can_be_triggered" = module.can_be_triggered,
 						"active" = module.active,
 						"active_label" = module.active_label,
-						"equip_cooldown" = module.equip_cooldown && DisplayTimeText(module.equip_cooldown),
+						"equip_cooldown" = module.equip_cooldown && DisplayTimeText(module.get_equip_cooldown()),
 						"energy_per_use" = module.energy_drain,
 						"snowflake" = module.get_snowflake_data(),
 						"ref" = REF(module),
@@ -220,9 +234,6 @@
 			toggle_overclock()
 		if("toggle_overclock_safety")
 			overclock_safety = !overclock_safety
-		if("repair_int_damage")
-			try_repair_int_damage(usr, params["flag"])
-			return FALSE
 		if("equip_act")
 			var/obj/item/mecha_parts/mecha_equipment/gear = locate(params["ref"]) in flat_equipment
 			return gear?.ui_act(params["gear_action"], params, ui, state)

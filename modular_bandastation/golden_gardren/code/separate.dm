@@ -17,7 +17,7 @@
 		return "этот мех нельзя разделить"
 	if(!isturf(loc))
 		return "здесь нельзя разделиться"
-	if(get_integrity() <= 0 || completely_disabled)
+	if(get_integrity() <= 0 || completely_disabled || power_failed)
 		return "мех неисправен"
 	if(is_currently_ejecting || golden_gardren_is_ejecting(src) || !COOLDOWN_FINISHED(src, transformation_cooldown) || (!ignore_busy && (src in GLOB.golden_gardren_busy)))
 		return "мех занят"
@@ -87,15 +87,14 @@
 		if(flags)
 			pai_destination = flags & VEHICLE_CONTROL_DRIVE ? gardren : golden
 		link.transferring = TRUE
-	var/integrity_share = get_integrity() / max_integrity
 
 	undock_component(gardren, frame_turf)
 	undock_component(golden, golden_turf)
 	transfer_support_parts(gardren)
 	return_machine_gun_ammo(golden, gardren, frame_turf)
 	store_frame_state(golden)
-	gardren.update_integrity(max(1, round(gardren.max_integrity * integrity_share)))
-	golden.update_integrity(max(1, round(golden.max_integrity * integrity_share)))
+	gardren.copy_part_condition(src)
+	golden.copy_part_condition(src)
 
 	if(main_pilot)
 		transfer_pilot(gardren, main_pilot)

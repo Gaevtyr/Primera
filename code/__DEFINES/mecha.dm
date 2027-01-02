@@ -1,9 +1,3 @@
-#define MECHA_INT_FIRE (1<<0)
-#define MECHA_INT_TEMP_CONTROL (1<<1)
-#define MECHA_INT_SHORT_CIRCUIT (1<<2)
-#define MECHA_CABIN_AIR_BREACH (1<<3)
-#define MECHA_INT_CONTROL_LOST (1<<4)
-
 #define PANEL_OPEN (1<<0)
 #define ID_LOCK_ON (1<<1)
 #define CAN_STRAFE (1<<2)

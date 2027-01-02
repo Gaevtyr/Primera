@@ -88,13 +88,7 @@
 
 	var/max_temperature = 25000
 
-	/// Bitflags for internal damage
-	var/internal_damage = NONE
-	/// % chance for internal damage to occur
-	var/internal_damage_probability = 20
-	/// List of possibly dealt internal damage for this mech type
-	var/possible_int_damage = MECHA_INT_FIRE|MECHA_INT_TEMP_CONTROL|MECHA_CABIN_AIR_BREACH|MECHA_INT_CONTROL_LOST|MECHA_INT_SHORT_CIRCUIT
-	/// Damage threshold above which we take component damage
+	/// Minimum hit to damage attached equipment. Structural HP always absorbs the hit.
 	var/component_damage_threshold = 10
 
 	/// Stores the DNA enzymes of a carbon so tht only they can access the mech
@@ -176,7 +170,7 @@
 	var/overclock_coeff = 1.5
 	/// Current leg actuator temperature. Increases when overloaded, decreases when not.
 	var/overclock_temp = 0
-	/// Temperature threshold at which actuators may start causing internal damage
+	/// Temperature threshold at which actuators may damage the chassis
 	var/overclock_temp_danger = 15
 	/// Whether the mech has an option to enable safe overclocking
 	var/overclock_safety_available = FALSE
@@ -210,6 +204,7 @@
 
 /obj/vehicle/sealed/mecha/Initialize(mapload, built_manually)
 	. = ..()
+	initialize_parts()
 	ui_view = new()
 	ui_view.generate_view("mech_view_[REF(src)]")
 	RegisterSignal(src, COMSIG_MOVABLE_MOVED, PROC_REF(on_move))
@@ -306,8 +301,11 @@
 
 
 /obj/vehicle/sealed/mecha/update_icon_state()
+	var/old_state = icon_state
 	icon_state = get_mecha_occupancy_state()
-	return ..()
+	. = ..()
+	if(old_state != icon_state && length(open_uis))
+		update_static_data_for_all_viewers()
 
 /**
  * Toggles Weapons Safety
@@ -334,7 +332,7 @@
 	if(weapons_safety)
 		mouse_pointer = ""
 	else
-		if(equipment_disabled)
+		if(equipment_disabled || power_failed)
 			mouse_pointer = 'icons/effects/mouse_pointers/mecha_mouse-disable.dmi'
 		else
 			mouse_pointer = 'icons/effects/mouse_pointers/mecha_mouse.dmi'
@@ -444,6 +442,8 @@
 
 /obj/vehicle/sealed/mecha/proc/restore_equipment()
 	equipment_disabled = FALSE
+	if(power_failed)
+		return
 	for(var/occupant in occupants)
 		var/mob/mob_occupant = occupant
 		SEND_SOUND(mob_occupant, sound('sound/items/timer.ogg', volume=50))
@@ -467,7 +467,13 @@
 			if(istype(ME, /obj/item/mecha_parts/mecha_equipment/concealed_weapon_bay))
 				continue
 			. += span_notice("[icon2html(ME, user)] \A [ME].")
+			if((mecha_flags & PANEL_OPEN) && ME.takes_module_damage && ME.get_integrity() < ME.max_integrity)
+				. += span_warning("Прочность модуля: [round(100 * ME.get_integrity_percentage())]%.")
 	if(mecha_flags & PANEL_OPEN)
+		. += span_notice("Выберите повреждённую часть и примените сварочный аппарат для ремонта узла.")
+		for(var/zone in part_integrity)
+			if(part_integrity[zone] < part_capacity[zone])
+				. += span_warning("[part_name(zone)]: [part_percent_text(zone)].")
 		if(servo)
 			. += span_notice("Servo reduces movement power usage by [100 - round(100 / servo.rating)]%")
 		else
@@ -545,16 +551,16 @@
 /// Locate an internal tack in the utility modules
 /obj/vehicle/sealed/mecha/proc/get_internal_tank()
 	var/obj/item/mecha_parts/mecha_equipment/air_tank/module = locate(/obj/item/mecha_parts/mecha_equipment/air_tank) in equip_by_category[MECHA_UTILITY]
-	return module?.internal_tank
+	return module && !module.is_broken() ? module.internal_tank : null
 
-//processing internal damage, temperature, air regulation, alert updates, lights power use.
+/// Process faults caused by damaged parts, cabin air, occupants and power consumption.
 /obj/vehicle/sealed/mecha/process(seconds_per_tick)
 	if(overclock_mode || overclock_temp > 0)
 		process_overclock_effects(seconds_per_tick)
-	if(internal_damage)
-		process_internal_damage_effects(seconds_per_tick)
 	if(cabin_sealed)
 		process_cabin_air(seconds_per_tick)
+	if(has_power_short() && get_charge())
+		drain_short_circuit(seconds_per_tick)
 	if(length(occupants))
 		process_occupants(seconds_per_tick)
 	process_constant_power_usage(seconds_per_tick)
@@ -577,36 +583,32 @@
 	var/damage_chance = 100 * ((overclock_temp - overclock_temp_danger) / (overclock_temp_danger * 2))
 	if(SPT_PROB(damage_chance, seconds_per_tick))
 		do_sparks(5, TRUE, src)
-		try_deal_internal_damage(damage_chance)
 		take_damage(seconds_per_tick, BURN, 0, 0)
 
-/obj/vehicle/sealed/mecha/proc/process_internal_damage_effects(seconds_per_tick)
-	if(internal_damage & MECHA_INT_FIRE)
-		if(!(internal_damage & MECHA_INT_TEMP_CONTROL) && SPT_PROB(2.5, seconds_per_tick))
-			clear_internal_damage(MECHA_INT_FIRE)
-		if(cabin_air && cabin_sealed && cabin_air.return_volume()>0)
-			if(cabin_air.return_pressure() > (PUMP_DEFAULT_PRESSURE * 30) && !(internal_damage & MECHA_CABIN_AIR_BREACH))
-				set_internal_damage(MECHA_CABIN_AIR_BREACH)
-			cabin_air.temperature = min(6000+T0C, cabin_air.temperature+rand(5,7.5)*seconds_per_tick)
-			if(cabin_air.return_temperature() > max_temperature/2)
-				take_damage(seconds_per_tick*2/round(max_temperature/cabin_air.return_temperature(),0.1), BURN, 0, 0)
+/// A short draws current and degrades finite cells, without consuming more than the remaining charge.
+/obj/vehicle/sealed/mecha/proc/drain_short_circuit(seconds_per_tick)
+	var/drain = min(get_charge(), 0.005 * STANDARD_CELL_CHARGE * seconds_per_tick)
+	if(drain <= 0 || !use_energy(drain))
+		return
+	spark_system?.start()
+	if(!istype(cell, /obj/item/stock_parts/power_store/cell/infinite))
+		cell.maxcharge = max(cell.charge, cell.maxcharge - drain)
 
-	if(internal_damage & MECHA_CABIN_AIR_BREACH && cabin_air && cabin_sealed) //remove some air from cabin_air
+/obj/vehicle/sealed/mecha/proc/process_cabin_air(seconds_per_tick)
+	if(!cabin_sealed || !cabin_air || cabin_air.return_volume() <= 0)
+		return
+	var/burning = has_power_fire()
+	if(burning)
+		cabin_air.temperature = min(6000 + T0C, cabin_air.temperature + rand(5, 7.5) * seconds_per_tick)
+		if(cabin_air.temperature > max_temperature / 2)
+			damage_part(BODY_ZONE_PRECISE_GROIN, seconds_per_tick * 2 * cabin_air.temperature / max_temperature)
+	if(has_cabin_breach())
 		var/datum/gas_mixture/leaked_gas = cabin_air.remove_ratio(SPT_PROB_RATE(0.05, seconds_per_tick))
 		if(loc)
 			loc.assume_air(leaked_gas)
 		else
 			qdel(leaked_gas)
-
-	if(internal_damage & MECHA_INT_SHORT_CIRCUIT && get_charge())
-		spark_system.start()
-		var/damage_energy_consumption = 0.005 * STANDARD_CELL_CHARGE * seconds_per_tick
-		use_energy(damage_energy_consumption)
-		if(!istype(cell, /obj/item/stock_parts/power_store/cell/infinite))
-			cell.maxcharge -= min(damage_energy_consumption, cell.maxcharge)
-
-/obj/vehicle/sealed/mecha/proc/process_cabin_air(seconds_per_tick)
-	if(!(internal_damage & MECHA_INT_TEMP_CONTROL) && cabin_air && cabin_air.return_volume() > 0)
+	if(!burning && !power_failed && !part_severity(BODY_ZONE_CHEST))
 		var/heat_capacity = cabin_air.heat_capacity()
 		var/required_energy = abs(T20C - cabin_air.temperature) * heat_capacity
 		required_energy = min(required_energy, 1000)
@@ -665,10 +667,7 @@
 
 /obj/vehicle/sealed/mecha/proc/process_constant_power_usage(seconds_per_tick)
 	if(mecha_flags & LIGHTS_ON && !use_energy(light_power_drain * seconds_per_tick))
-		mecha_flags &= ~LIGHTS_ON
-		set_light_on(mecha_flags & LIGHTS_ON)
-		playsound(src,'sound/machines/clockcult/brass_skewer.ogg', 40, TRUE)
-		log_message("Toggled lights off due to the lack of power.", LOG_MECHA)
+		toggle_lights(FALSE)
 
 /// Called when a driver clicks somewhere. Handles everything like equipment, punches, etc.
 /obj/vehicle/sealed/mecha/proc/on_mouseclick(mob/user, atom/target, list/modifiers)
@@ -691,8 +690,13 @@
 	var/dir_to_target = get_dir(src,target)
 	if(!(mecha_flags & OMNIDIRECTIONAL_ATTACKS) && dir_to_target && !(dir_to_target & dir))//wrong direction
 		return
-	if(internal_damage & MECHA_INT_CONTROL_LOST)
-		target = pick(view(3,target))
+	if(part_severity(BODY_ZONE_HEAD) == 2)
+		// Keep close attacks adjacent and scatter ranged attacks around their intended target.
+		var/list/targets = Adjacent(target) ? oview(1, src) : view(3, target)
+		targets -= src
+		if(!length(targets))
+			return
+		target = pick(targets)
 	var/mob/living/livinguser = user
 	var/control_flags = mecha_control_flags(livinguser)
 	if(!(control_flags & (VEHICLE_CONTROL_EQUIPMENT | VEHICLE_CONTROL_MELEE)))
@@ -701,9 +705,16 @@
 	var/obj/item/mecha_parts/mecha_equipment/selected
 	if(control_flags & VEHICLE_CONTROL_EQUIPMENT)
 		selected = equip_by_category[modifiers[BUTTON] == RIGHT_CLICK ? MECHA_R_ARM : MECHA_L_ARM]
+	var/arm_zone = modifiers[BUTTON] == RIGHT_CLICK ? BODY_ZONE_R_ARM : BODY_ZONE_L_ARM
+	if(part_severity(arm_zone) == 2)
+		balloon_alert(user, "манипулятор отключён!")
+		return
 	var/adjacent = Adjacent(target)
 	var/attack_range = adjacent ? MECHA_MELEE : MECHA_RANGED
 	if(selected && (selected.range & attack_range))
+		if(selected.is_broken())
+			balloon_alert(user, "модуль неисправен!")
+			return
 		if(selected.harmful && (!adjacent || isliving(target)) && HAS_TRAIT(livinguser, TRAIT_PACIFISM))
 			to_chat(livinguser, span_warning("You don't want to harm other living beings!"))
 			return
@@ -719,8 +730,6 @@
 		return
 	if(on_cooldown || !adjacent)
 		return
-	if(internal_damage & MECHA_INT_CONTROL_LOST)
-		target = pick(oview(1,src))
 
 	if(!has_charge(melee_energy_drain))
 		return
@@ -728,7 +737,7 @@
 
 	SEND_SIGNAL(user, COMSIG_MOB_USED_CLICK_MECH_MELEE, src)
 	if(target.mech_melee_attack(src, user))
-		TIMER_COOLDOWN_START(src, COOLDOWN_MECHA_MELEE_ATTACK, melee_cooldown)
+		TIMER_COOLDOWN_START(src, COOLDOWN_MECHA_MELEE_ATTACK, melee_cooldown * (1 + 0.5 * part_severity(arm_zone)))
 
 /// Control permissions for the current operator. Physical passengers remain in occupants.
 /obj/vehicle/sealed/mecha/proc/mecha_control_flags(mob/user)
@@ -830,7 +839,7 @@
 				qdel(removed_gases)
 
 	var/obj/item/mecha_parts/mecha_equipment/air_tank/tank = locate(/obj/item/mecha_parts/mecha_equipment/air_tank) in equip_by_category[MECHA_UTILITY]
-	if(cabin_sealed && tank?.auto_pressurize_on_seal && !tank.active)
+	if(cabin_sealed && tank?.auto_pressurize_on_seal && !tank.active && !tank.is_inoperable())
 		tank.set_active(TRUE)
 	else
 		update_cabin_seal_buttons(tank?.active)
@@ -857,8 +866,8 @@
 	SIGNAL_HANDLER
 	if(mecha_flags & HAS_LIGHTS)
 		visible_message(span_danger("[src]'s lights burn out!"))
+		toggle_lights(FALSE)
 		mecha_flags &= ~HAS_LIGHTS
-	set_light_on(FALSE)
 	for(var/occupant in occupants)
 		remove_action_type_from_mob(/datum/action/vehicle/sealed/mecha/mech_toggle_lights, occupant)
 	return COMPONENT_BLOCK_LIGHT_EATER
@@ -866,7 +875,7 @@
 /obj/vehicle/sealed/mecha/on_saboteur(datum/source, disrupt_duration)
 	. = ..()
 	if((mecha_flags & HAS_LIGHTS) && light_on)
-		set_light_on(FALSE)
+		toggle_lights(FALSE)
 		return TRUE
 
 /// Apply corresponding accesses
@@ -884,6 +893,8 @@
 
 /// Toggle mech overclock with a button or by hacking
 /obj/vehicle/sealed/mecha/proc/toggle_overclock(forced_state = null)
+	if(power_failed && !overclock_mode)
+		return FALSE
 	if(!isnull(forced_state))
 		if(overclock_mode == forced_state)
 			return FALSE
@@ -929,12 +940,18 @@
 		if(user)
 			balloon_alert(user, "mech has no lights!")
 		return
-	if((!(mecha_flags & LIGHTS_ON) && forced_state != FALSE) && get_charge() < power_to_energy(light_power_drain, scheduler = SSobj))
+	var/enabled = isnull(forced_state) ? !(mecha_flags & LIGHTS_ON) : forced_state
+	if(enabled && (power_failed || get_charge() < power_to_energy(light_power_drain, scheduler = SSobj)))
 		if(user)
 			balloon_alert(user, "no power for lights!")
 		return
-	mecha_flags ^= LIGHTS_ON
-	set_light_on(mecha_flags & LIGHTS_ON)
+	if(enabled == !!(mecha_flags & LIGHTS_ON) && enabled == !!light_on)
+		return
+	set_light_on(enabled)
+	if(light_on)
+		mecha_flags |= LIGHTS_ON
+	else
+		mecha_flags &= ~LIGHTS_ON
 	playsound(src,'sound/machines/clockcult/brass_skewer.ogg', 40, TRUE)
 	log_message("Toggled lights [(mecha_flags & LIGHTS_ON)?"on":"off"].", LOG_MECHA)
 	for(var/mob/occupant as anything in occupants)
