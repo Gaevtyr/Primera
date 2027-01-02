@@ -193,7 +193,16 @@ export const Content = (props) => {
 
 const PowerBar = (props) => {
   const { act, data } = useBackend<MainData>();
-  const { power_level, power_max } = data;
+  const { power_level, power_max, power_failed } = data;
+  if (power_failed) {
+    return (
+      <LabeledList.Item label="Power">
+        <ProgressBar value={0} color="bad">
+          Отказ питания
+        </ProgressBar>
+      </LabeledList.Item>
+    );
+  }
   return (
     <LabeledList.Item label="Power">
       <ProgressBar
@@ -254,7 +263,9 @@ const LightsBar = (props) => {
         icon="lightbulb"
         content={lights_on ? 'On' : 'Off'}
         selected={lights_on}
-        disabled={!has_lights || !power_max || !power_level}
+        disabled={
+          !has_lights || !power_max || !power_level || !!data.power_failed
+        }
         onClick={() => act('toggle_lights')}
       />
     </LabeledList.Item>

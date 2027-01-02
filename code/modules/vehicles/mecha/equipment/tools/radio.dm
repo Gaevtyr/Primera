@@ -51,7 +51,7 @@
 	subspace_transmission = TRUE
 	custom_materials = null
 
-/obj/item/mecha_parts/mecha_equipment/radio/atom_break(damage_flag)
+/obj/item/mecha_parts/mecha_equipment/radio/deactivate_module()
 	. = ..()
 	radio?.set_listening(FALSE)
 	radio?.set_broadcasting(FALSE)

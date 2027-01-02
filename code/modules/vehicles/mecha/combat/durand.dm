@@ -51,6 +51,11 @@
 	. = ..()
 	initialize_passenger_action_type(/datum/action/vehicle/sealed/mecha/mech_defense_mode)
 
+/obj/vehicle/sealed/mecha/durand/on_power_failure()
+	. = ..()
+	if(defense_mode)
+		toggle_defense()
+
 /obj/vehicle/sealed/mecha/durand/process()
 	. = ..()
 	// Defence mode can only be on with a occupant so we check if one of them can toggle it and toggle
@@ -93,7 +98,7 @@
 	if(switching && (user || !defense_mode)) // Allow force shutdowns during animation
 		return
 
-	if(!defense_mode && cell?.charge < 100) // If it's off, and we have less than 100 units of power
+	if(!defense_mode && !has_charge(100)) // If it's off, and we have less than 100 units of power
 		if (user)
 			balloon_alert(user, "insufficient power")
 		return

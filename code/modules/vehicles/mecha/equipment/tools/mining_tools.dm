@@ -252,7 +252,7 @@
 		qdel(src)
 	if(scanning_time > world.time)
 		return
-	if(!chassis || !ismecha(loc) || is_broken())
+	if(!chassis || !ismecha(loc) || is_inoperable())
 		return
 	if(!LAZYLEN(chassis.occupants))
 		return

@@ -126,7 +126,7 @@
 
 /// Check if anything is blocking our movement
 /obj/vehicle/sealed/mecha/proc/can_move(direction)
-	if(toppled)
+	if(power_failed || toppled)
 		return FALSE
 
 	var/obj/machinery/portable_atmospherics/canister/internal_tank = get_internal_tank()

@@ -288,7 +288,7 @@
 
 
 /obj/item/mecha_parts/mecha_equipment/repair_droid/process(seconds_per_tick)
-	if(!chassis || !active || is_broken())
+	if(!chassis || !active || is_inoperable())
 		return PROCESS_KILL
 	if(!chassis.get_integrity() || (chassis.internal_damage & MECHA_INT_SHORT_CIRCUIT) || !chassis.has_charge(energy_drain))
 		return stop_repairing()
@@ -386,7 +386,7 @@
 	return ITEM_INTERACT_SUCCESS
 
 /obj/item/mecha_parts/mecha_equipment/generator/process(seconds_per_tick)
-	if(!chassis || is_broken())
+	if(!chassis || is_inoperable())
 		active = FALSE
 		return PROCESS_KILL
 	if(!fuel?.amount)
@@ -456,7 +456,7 @@
 	return ..()
 
 /obj/item/mecha_parts/mecha_equipment/thrusters/attach(obj/vehicle/sealed/mecha/new_mecha, attach_right = FALSE)
-	if(!is_broken())
+	if(!new_mecha.power_failed && !is_broken())
 		active = TRUE
 		new_mecha.active_thrusters = src
 	return ..()

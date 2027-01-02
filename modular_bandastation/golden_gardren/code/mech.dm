@@ -93,6 +93,12 @@
 	if(!return_amount_of_controllers_with_flag(VEHICLE_CONTROL_MELEE))
 		golden_gardren_release_fist(src)
 
+/obj/vehicle/sealed/mecha/golden_gardren_base/on_power_failure()
+	. = ..()
+	var/datum/component/golden_gardren_shield/shield = GetComponent(/datum/component/golden_gardren_shield)
+	shield?.set_active(FALSE)
+	golden_gardren_release_fist(src)
+
 /obj/vehicle/sealed/mecha/golden_gardren_base/on_last_part_destroyed(damage_flag)
 	var/datum/component/golden_gardren_ejection/ejection = GetComponent(/datum/component/golden_gardren_ejection)
 	if(ejection && length(occupants))

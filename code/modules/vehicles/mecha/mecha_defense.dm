@@ -144,16 +144,26 @@
 /// A chassis without a capacitor gets no extra EMP resistance.
 /obj/vehicle/sealed/mecha/emp_act(severity)
 	. = ..()
-	if (. & EMP_PROTECT_SELF)
+	if((. & EMP_PROTECT_SELF) || !get_integrity())
 		return
 
-	var/mecha_explodies_vulnerability = severity * (capacitor?.rating || /obj/item/stock_parts/capacitor::rating)
-
+	var/attenuation = severity * (capacitor?.rating || /obj/item/stock_parts/capacitor::rating)
 	if(get_charge())
-		use_energy(round((cell.maxcharge / 2) / mecha_explodies_vulnerability, 1))
+		use_energy(round((cell.maxcharge / 2) / attenuation, 1))
 
-	var/how_hard_are_we_explodies = rand(MECH_EMP_DAMAGE_LOWER, MECH_EMP_DAMAGE_UPPER)
-	take_damage(how_hard_are_we_explodies / mecha_explodies_vulnerability, BURN)
+	// Resolve one pulse, without selecting a random limb or striking the generator twice.
+	var/pulse = rand(MECH_EMP_DAMAGE_LOWER, MECH_EMP_DAMAGE_UPPER) / attenuation
+	var/damage = resolve_incoming_damage(pulse, BURN, "", TRUE, null, 0)
+	if(QDELETED(src))
+		return
+	if(damage > 0)
+		// The bus has considerably fewer HP than a mounted module.
+		if(!(. & EMP_PROTECT_WIRES))
+			damage_part(BODY_ZONE_PRECISE_GROIN, damage * 0.25)
+		if(!(. & EMP_PROTECT_CONTENTS))
+			for(var/obj/item/mecha_parts/mecha_equipment/module in flat_equipment)
+				module.damage_module(damage, BURN)
+		spark_system?.start()
 
 	log_message("EMP detected", LOG_MECHA, color="red")
 

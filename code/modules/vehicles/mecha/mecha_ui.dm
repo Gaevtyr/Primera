@@ -84,6 +84,7 @@
 	data["name"] = name
 	data["integrity"] = atom_integrity
 	data["integrity_max"] = max_integrity
+	data["power_failed"] = power_failed
 	data["power_level"] = cell?.charge
 	data["power_max"] = cell?.maxcharge
 	data["mecha_flags"] = mecha_flags

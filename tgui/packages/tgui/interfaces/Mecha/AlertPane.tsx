@@ -48,6 +48,7 @@ export const AlertPane = (props) => {
           <>
             <Button
               icon="forward"
+              disabled={!!data.power_failed}
               onClick={() => !!can_use_overclock && act('toggle_overclock')}
               color={
                 overclock_mode &&

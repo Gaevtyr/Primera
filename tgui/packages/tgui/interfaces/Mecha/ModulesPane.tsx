@@ -190,7 +190,7 @@ export const ModulesPane = (props) => {
 };
 
 export const ModuleDetails = (props) => {
-  const { act } = useBackend<MainData>();
+  const { act, data } = useBackend<MainData>();
   const {
     slot,
     name,
@@ -202,7 +202,7 @@ export const ModuleDetails = (props) => {
     broken,
     mount_disabled,
   } = props.module;
-  const offline = !!(broken || mount_disabled);
+  const offline = !!(broken || mount_disabled || data.power_failed);
   // Keep patient ejection available, including when the arm has failed.
   const showControls =
     !offline || snowflake?.snowflake_id === MECHA_SNOWFLAKE_ID_SLEEPER;
@@ -239,6 +239,9 @@ export const ModuleDetails = (props) => {
           {offline && (
             <Stack.Item>
               <NoticeBox danger>
+                {!!data.power_failed && (
+                  <Box>Нет питания. Нужна сварка снаружи.</Box>
+                )}
                 {!!mount_disabled && (
                   <Box>
                     {slot === 'mecha_l_arm' ? 'Левая' : 'Правая'} рука
@@ -524,6 +527,7 @@ const SnowflakeSleeper = (props) => {
       <LabeledList.Item label="Reagent Injection">
         {injectible_reagents &&
         !props.module.broken &&
+        !data.power_failed &&
         !props.module.mount_disabled
           ? injectible_reagents.map((reagent) => (
               <LabeledList.Item

@@ -13,6 +13,7 @@ export type MainData = {
   name: string;
   integrity: number;
   integrity_max: number;
+  power_failed: BooleanLike;
   power_level: number;
   power_max: number;
   mecha_flags: number;

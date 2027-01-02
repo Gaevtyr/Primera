@@ -17,7 +17,7 @@
 		return "этот мех нельзя разделить"
 	if(!isturf(loc))
 		return "здесь нельзя разделиться"
-	if(get_integrity() <= 0 || completely_disabled)
+	if(get_integrity() <= 0 || completely_disabled || power_failed)
 		return "мех неисправен"
 	if(is_currently_ejecting || golden_gardren_is_ejecting(src) || !COOLDOWN_FINISHED(src, transformation_cooldown) || (!ignore_busy && (src in GLOB.golden_gardren_busy)))
 		return "мех занят"

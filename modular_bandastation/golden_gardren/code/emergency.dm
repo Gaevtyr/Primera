@@ -223,6 +223,7 @@
 	return null
 
 /datum/action/vehicle/sealed/mecha/golden_gardren_emergency_eject
+	requires_power = FALSE
 	name = "АВАРИЙНОЕ КАТАПУЛЬТИРОВАНИЕ"
 	desc = "Запускает отсчёт до выброса пилотов в капсулах. До выброса каждый пилот может кликом выбрать безопасную клетку посадки поблизости. Отменить нельзя."
 	button_icon = 'modular_bandastation/golden_gardren/icons/actions.dmi'

@@ -129,7 +129,9 @@
 /obj/vehicle/sealed/mecha
 	/// Target of the next hit from a zoned attack. Cleared before damage callbacks run.
 	var/incoming_damage_zone
-	/// Current and maximum HP per installed structural part. Equipment has its own integrity.
+	/// A failed power bus isolates the cell even after the temporary EMP lockout expires.
+	var/power_failed = FALSE
+	/// Current and maximum HP per installed part. Equipment has its own integrity.
 	var/list/part_integrity
 	var/list/part_capacity
 
@@ -240,6 +242,25 @@
 		total += part_integrity[BODY_ZONE_PRECISE_GROIN]
 	update_integrity(round(total, DAMAGE_PRECISION))
 	diag_hud_set_mechhealth()
+	var/failed = !part_integrity[BODY_ZONE_PRECISE_GROIN]
+	if(power_failed == failed)
+		return
+	power_failed = failed
+	if(power_failed)
+		on_power_failure()
+	else
+		to_chat(occupants, span_notice("Узел питания восстановлен."))
+	set_mouse_pointer()
+
+/// Stop running systems once. Repair reconnects the cell without restarting equipment.
+/obj/vehicle/sealed/mecha/proc/on_power_failure()
+	if(overclock_mode)
+		toggle_overclock(FALSE)
+	if(mecha_flags & LIGHTS_ON)
+		toggle_lights(FALSE)
+	for(var/obj/item/mecha_parts/mecha_equipment/module in flat_equipment)
+		module.deactivate_module()
+	to_chat(occupants, span_danger("Питание отключено! Для восстановления узла нужна сварка снаружи."))
 
 /// Preserve damaged and missing mounts when upgrading or separating a chassis.
 /obj/vehicle/sealed/mecha/proc/copy_part_condition(obj/vehicle/sealed/mecha/source)
@@ -331,9 +352,7 @@
 		else
 			return null
 	for(var/obj/item/mecha_parts/mecha_equipment/module in equip_by_category[category])
-		if(!module.detachable && !istype(module, /obj/item/mecha_parts/mecha_equipment/thrusters))
-			continue
-		if(!module.is_broken())
+		if(module.can_take_module_damage())
 			return module
 	return null
 
@@ -355,10 +374,7 @@
 	if(QDELETED(src) || !get_integrity() || !zone || damage < component_damage_threshold)
 		return
 	var/obj/item/mecha_parts/mecha_equipment/module = module_at_zone(zone)
-	if(!module || !module.takes_module_damage || module.is_broken())
-		return
-	// Leave the module installed and repairable, even after a very large hit.
-	module.take_damage(min(module.get_integrity() - 1, damage))
+	module?.damage_module(damage)
 
 /// A field repair restores only the selected mount. It cannot fix the attached item.
 /obj/vehicle/sealed/mecha/proc/repair_part(zone)

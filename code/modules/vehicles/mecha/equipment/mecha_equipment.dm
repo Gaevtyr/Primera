@@ -69,7 +69,7 @@
 	if(.)
 		return
 	if(is_inoperable() && action != "detach" && action != "eject")
-		balloon_alert(usr, "оборудование неисправно!")
+		balloon_alert(usr, chassis?.power_failed ? "нет питания!" : "оборудование неисправно!")
 		return TRUE
 	switch(action)
 		if("detach")
@@ -96,7 +96,15 @@
 		return 0
 	return ..()
 
-/// Local hits stop before destruction. Even a badly damaged module can be detached and repaired.
+/// Exclude weapons and protected internal compartments from both impacts and EMPs.
+/obj/item/mecha_parts/mecha_equipment/proc/can_take_module_damage()
+	return takes_module_damage && !is_broken() && (detachable || istype(src, /obj/item/mecha_parts/mecha_equipment/thrusters))
+
+/// Leave the module attached and repairable even after an excessive hit.
+/obj/item/mecha_parts/mecha_equipment/proc/damage_module(damage, damage_type = BRUTE)
+	if(can_take_module_damage())
+		take_damage(min(get_integrity() - 1, damage), damage_type, sound_effect = FALSE)
+
 /obj/item/mecha_parts/mecha_equipment/proc/is_broken()
 	return takes_module_damage && get_integrity() <= max_integrity * integrity_failure
 
@@ -111,18 +119,22 @@
 	return 0
 
 /obj/item/mecha_parts/mecha_equipment/proc/is_inoperable()
-	return is_broken() || mount_severity() == 2
+	return chassis?.power_failed || is_broken() || mount_severity() == 2
 
 /obj/item/mecha_parts/mecha_equipment/atom_break(damage_flag)
 	. = ..()
 	if(!chassis || get_integrity() <= 0)
 		return
-	if(can_be_toggled && active)
-		set_active(FALSE)
-		handle_ui_act("toggle")
+	deactivate_module()
 	to_chat(chassis.occupants, span_danger("Отказ модуля: [src]."))
 	playsound(chassis, destroy_sound, 50)
 	log_message("Module offline.", LOG_MECHA, color = "red")
+
+/// Use the normal toggle path to stop processing, overlays and registered signals.
+/obj/item/mecha_parts/mecha_equipment/proc/deactivate_module()
+	if(can_be_toggled && active)
+		set_active(FALSE)
+		handle_ui_act("toggle")
 
 /obj/item/mecha_parts/mecha_equipment/proc/get_equip_cooldown(atom/target)
 	var/multiplier = 1

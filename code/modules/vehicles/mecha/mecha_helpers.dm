@@ -2,12 +2,14 @@
 ///// Power stuff /////
 ///////////////////////
 /obj/vehicle/sealed/mecha/proc/has_charge(amount)
-	return (get_charge() >= amount)
+	return !power_failed && get_charge() >= amount
 
 /obj/vehicle/sealed/mecha/proc/get_charge()
-	return cell?.charge
+	return power_failed ? null : cell?.charge
 
 /obj/vehicle/sealed/mecha/proc/use_energy(amount)
+	if(power_failed || !cell)
+		return FALSE
 	var/output = cell.use(amount)
 	if (output)
 		diag_hud_set_mechcell()

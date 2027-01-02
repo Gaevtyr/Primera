@@ -338,7 +338,7 @@
 	if(weapons_safety)
 		mouse_pointer = ""
 	else
-		if(equipment_disabled)
+		if(equipment_disabled || power_failed)
 			mouse_pointer = 'icons/effects/mouse_pointers/mecha_mouse-disable.dmi'
 		else
 			mouse_pointer = 'icons/effects/mouse_pointers/mecha_mouse.dmi'
@@ -448,6 +448,8 @@
 
 /obj/vehicle/sealed/mecha/proc/restore_equipment()
 	equipment_disabled = FALSE
+	if(power_failed)
+		return
 	for(var/occupant in occupants)
 		var/mob/mob_occupant = occupant
 		SEND_SOUND(mob_occupant, sound('sound/items/timer.ogg', volume=50))
@@ -563,7 +565,7 @@
 		process_overclock_effects(seconds_per_tick)
 	if(internal_damage)
 		process_internal_damage_effects(seconds_per_tick)
-	if(cabin_sealed)
+	if(cabin_sealed && !power_failed)
 		process_cabin_air(seconds_per_tick)
 	if(length(occupants))
 		process_occupants(seconds_per_tick)
@@ -847,7 +849,7 @@
 				qdel(removed_gases)
 
 	var/obj/item/mecha_parts/mecha_equipment/air_tank/tank = locate(/obj/item/mecha_parts/mecha_equipment/air_tank) in equip_by_category[MECHA_UTILITY]
-	if(cabin_sealed && tank?.auto_pressurize_on_seal && !tank.active && !tank.is_broken())
+	if(cabin_sealed && tank?.auto_pressurize_on_seal && !tank.active && !tank.is_inoperable())
 		tank.set_active(TRUE)
 	else
 		update_cabin_seal_buttons(tank?.active)
@@ -901,6 +903,8 @@
 
 /// Toggle mech overclock with a button or by hacking
 /obj/vehicle/sealed/mecha/proc/toggle_overclock(forced_state = null)
+	if(power_failed && !overclock_mode)
+		return FALSE
 	if(!isnull(forced_state))
 		if(overclock_mode == forced_state)
 			return FALSE
@@ -946,7 +950,7 @@
 		if(user)
 			balloon_alert(user, "mech has no lights!")
 		return
-	if((!(mecha_flags & LIGHTS_ON) && forced_state != FALSE) && get_charge() < power_to_energy(light_power_drain, scheduler = SSobj))
+	if(!(mecha_flags & LIGHTS_ON) && (power_failed || get_charge() < power_to_energy(light_power_drain, scheduler = SSobj)))
 		if(user)
 			balloon_alert(user, "no power for lights!")
 		return
