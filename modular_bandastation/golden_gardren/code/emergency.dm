@@ -22,13 +22,9 @@
 		smoke_type = /particles/smoke/burning/golden_gardren
 	smoke_key = "golden_gardren_ejection_[smoke_type]"
 
-/datum/component/golden_gardren_ejection/RegisterWithParent()
-	RegisterSignal(parent, COMSIG_ATOM_TAKE_DAMAGE, PROC_REF(on_take_damage))
-
 /datum/component/golden_gardren_ejection/UnregisterFromParent()
 	var/obj/vehicle/sealed/mecha/mech = parent
 	mech.remove_shared_particles(smoke_key)
-	UnregisterSignal(parent, COMSIG_ATOM_TAKE_DAMAGE)
 
 /datum/component/golden_gardren_ejection/Destroy(force)
 	deltimer(timer)
@@ -38,20 +34,9 @@
 	landings = null
 	return ..()
 
-/datum/component/golden_gardren_ejection/proc/on_take_damage(datum/source, damage_amount, damage_type, damage_flag, sound_effect, attack_dir, armour_penetration)
-	SIGNAL_HANDLER
-	var/obj/vehicle/sealed/mecha/mech = parent
-	if(dying)
-		return COMPONENT_NO_TAKE_DAMAGE
-	if(damage_amount < mech.get_integrity() || !LAZYLEN(mech.occupants))
-		return NONE
-	start_dying()
-	return COMPONENT_NO_TAKE_DAMAGE
-
 /datum/component/golden_gardren_ejection/proc/start_dying()
 	var/obj/vehicle/sealed/mecha/mech = parent
 	dying = TRUE
-	mech.update_integrity(1)
 	mech.completely_disabled = TRUE
 	mech.log_message("Took a lethal blow, blowing up once the ejection countdown runs out.", LOG_MECHA)
 	mech.visible_message(span_userdanger("[mech.declent_ru(NOMINATIVE)] охвачен огнём и вот-вот взорвётся!"))
@@ -65,7 +50,6 @@
 		eject()
 		return
 	var/obj/vehicle/sealed/mecha/mech = parent
-	mech.update_integrity(0)
 	mech.atom_destruction()
 
 /datum/component/golden_gardren_ejection/proc/start(mob/user)

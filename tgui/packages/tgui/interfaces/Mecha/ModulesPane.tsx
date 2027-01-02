@@ -190,7 +190,7 @@ export const ModulesPane = (props) => {
 };
 
 export const ModuleDetails = (props) => {
-  const { act, data } = useBackend<MainData>();
+  const { act } = useBackend<MainData>();
   const {
     slot,
     name,
@@ -242,33 +242,19 @@ export const ModuleDetails = (props) => {
                 {!!mount_disabled && (
                   <Box>
                     {slot === 'mecha_l_arm' ? 'Левая' : 'Правая'} рука
-                    отключена. Нажмите на руку на схеме для ремонта.
+                    отключена. Нужна сварка снаружи или ремонтный дрон.
                   </Box>
                 )}
-                {!!broken && <Box>Отказ модуля</Box>}
+                {!!broken && <Box>Отказ модуля. Нужен мультитул снаружи.</Box>}
               </NoticeBox>
             </Stack.Item>
           )}
           {integrity != null && integrity < 1 && (
             <Stack.Item>
-              <Stack align="center">
-                <Stack.Item grow>
-                  <ProgressBar
-                    value={integrity}
-                    color={integrityColor(100 * integrity)}
-                  />
-                </Stack.Item>
-                <Stack.Item>
-                  <Button
-                    icon="wrench"
-                    disabled={!data.isoperator}
-                    tooltip="Ремонт модуля"
-                    onClick={() =>
-                      act('equip_act', { ref, gear_action: 'repair' })
-                    }
-                  />
-                </Stack.Item>
-              </Stack>
+              <ProgressBar
+                value={integrity}
+                color={integrityColor(100 * integrity)}
+              />
             </Stack.Item>
           )}
           <Stack.Item>{desc}</Stack.Item>

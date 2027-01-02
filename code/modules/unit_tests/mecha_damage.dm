@@ -58,6 +58,7 @@
 	check_mount(demo_mech, left_arm_equipment, pre_melee_arm_integrity, expected_melee_damage, "hit with a melee item")
 
 	// BLAST IT
+	demo_mech.repair_damage(demo_mech.max_integrity)
 	var/pre_laser_integrity = demo_mech.get_integrity()
 	var/pre_laser_arm_integrity = demo_mech.part_integrity[BODY_ZONE_L_ARM]
 	dummy_laser.fire_gun(demo_mech, dummy, FALSE)
@@ -66,6 +67,7 @@
 	check_mount(demo_mech, left_arm_equipment, pre_laser_arm_integrity, expected_laser_damage, "shot with a laser")
 
 	// SHOOT IT
+	demo_mech.repair_damage(demo_mech.max_integrity)
 	var/pre_bullet_integrity = demo_mech.get_integrity()
 	var/pre_bullet_arm_integrity = demo_mech.part_integrity[BODY_ZONE_L_ARM]
 	dummy_gun.fire_gun(demo_mech, dummy, FALSE)
@@ -80,9 +82,9 @@
 
 /// Each hit must apply post-armor damage to the selected mount exactly once.
 /datum/unit_test/mecha_damage/proc/check_mount(obj/vehicle/sealed/mecha/mech, obj/item/mecha_parts/mecha_equipment/weapon, previous, damage, hit_by_phrase)
-	var/expected = round(previous - damage * 100 / (mech.max_integrity * 0.35), 0.1)
+	var/expected = max(0, round(previous - damage, DAMAGE_PRECISION))
 	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_L_ARM], expected, "Incorrect mount damage when [hit_by_phrase]")
-	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_R_ARM], 100, "Untargeted mount damaged when [hit_by_phrase]")
+	TEST_ASSERT_EQUAL(mech.part_percent(BODY_ZONE_R_ARM), 100, "Untargeted mount damaged when [hit_by_phrase]")
 	TEST_ASSERT_EQUAL(weapon.get_integrity(), weapon.max_integrity, "Mounted weapon damaged when [hit_by_phrase]")
 
 /// Simple helper to check if the integrity of an atom involved has taken damage, and if they took the amount of damage it should have.
@@ -93,7 +95,7 @@
 	var/damage_taken = round(pre_integrity - post_hit_health, DAMAGE_PRECISION)
 	TEST_ASSERT_EQUAL(damage_taken, expected_damage, "[checking] didn't take the expected amount of damage when [hit_by_phrase]. (Expected damage: [expected_damage], received damage: [damage_taken])")
 
-/// Damage follows the arm, not the weapon. Neither swapping weapons nor welding the hull fixes a mount.
+/// Damage follows the arm, not the weapon. Swapping weapons cannot repair the mount.
 /datum/unit_test/mecha_local_damage/Run()
 	var/obj/vehicle/sealed/mecha/marauder/mauler/loaded/mech = EASY_ALLOCATE()
 	var/mob/living/carbon/human/consistent/attacker = EASY_ALLOCATE()
@@ -108,10 +110,10 @@
 	var/obj/item/mecha_parts/mecha_equipment/right = mech.equip_by_category[MECHA_R_ARM]
 	var/initial_delay = left.get_equip_cooldown()
 	mech.attack_generic(attacker, mech.component_damage_threshold - 1, BRUTE, 0, FALSE)
-	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_L_ARM], 100, "Subthreshold hit damaged mount")
+	TEST_ASSERT(mech.part_percent(BODY_ZONE_L_ARM) < 100, "A small hit failed to reduce structural HP")
 	TEST_ASSERT_EQUAL(left.get_integrity(), left.max_integrity, "Subthreshold hit damaged equipment")
 
-	mech.attack_generic(attacker, 0.2 * mech.max_integrity, BRUTE, 0, FALSE)
+	mech.attack_generic(attacker, 0.55 * mech.part_capacity[BODY_ZONE_L_ARM], BRUTE, 0, FALSE)
 	TEST_ASSERT(left.get_equip_cooldown() > initial_delay, "Damaged mount did not slow down the weapon")
 	TEST_ASSERT(!left.is_inoperable(), "A partly damaged mount should still function")
 	mech.attack_generic(attacker, 0.2 * mech.max_integrity, BRUTE, 0, FALSE)
@@ -128,11 +130,11 @@
 	TEST_ASSERT(!left.is_inoperable(), "Failure followed the weapon to its new mount")
 	TEST_ASSERT_EQUAL(left.get_equip_cooldown(), initial_delay, "Weapon kept a penalty after moving to an intact mount")
 
-	mech.repair_damage(mech.max_integrity)
-	TEST_ASSERT(right.is_inoperable(), "Hull repair also repaired the arm")
-	TEST_ASSERT(!mech.repair_part_from_cabin(attacker, BODY_ZONE_L_ARM), "An outsider started an internal repair")
+	var/before_repair = mech.get_integrity()
+	TEST_ASSERT(!mech.can_service_panel(attacker), "Closed panel allowed external maintenance")
 	TEST_ASSERT(!mech.repair_part("invalid"), "Unknown repair zone was accepted")
 	TEST_ASSERT(mech.repair_part(BODY_ZONE_L_ARM), "Part repair failed")
+	TEST_ASSERT(mech.get_integrity() > before_repair, "Repair did not restore total HP")
 	TEST_ASSERT(!right.is_inoperable(), "Repaired mount remained disabled")
 	TEST_ASSERT_EQUAL(left.get_integrity(), left.max_integrity, "Arm damage carried over to the weapon")
 
@@ -159,7 +161,7 @@
 	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_L_LEG], 0, "Foot damage did not disable the corresponding leg")
 	// CI sets RUN_DELAY to zero. Compare against the configured delay for a 50% penalty.
 	TEST_ASSERT_EQUAL(mech.damaged_move_delay(), modified_move_delay(mech.movedelay * 1.5), "Incorrect delay with one failed leg")
-	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_R_LEG], 100, "Untargeted leg took damage")
+	TEST_ASSERT_EQUAL(mech.part_percent(BODY_ZONE_R_LEG), 100, "Untargeted leg took damage")
 	mech.try_damage_component(200, BODY_ZONE_PRECISE_R_FOOT)
 	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_R_LEG], 0, "Right foot damage did not disable the right leg")
 	TEST_ASSERT_EQUAL(mech.damaged_move_delay(), modified_move_delay(mech.movedelay * 2), "Incorrect delay with both legs disabled")
@@ -190,10 +192,156 @@
 	mech.full_repair()
 	mech.full_repair()
 	TEST_ASSERT_EQUAL(mech.get_armor_rating(ENERGY), base_armor, "Full repair lost or duplicated passive armor")
-	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_L_LEG], 100, "Full repair left the left leg damaged")
-	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_R_LEG], 100, "Full repair left the right leg damaged")
+	TEST_ASSERT_EQUAL(mech.part_percent(BODY_ZONE_L_LEG), 100, "Full repair left the left leg damaged")
+	TEST_ASSERT_EQUAL(mech.part_percent(BODY_ZONE_R_LEG), 100, "Full repair left the right leg damaged")
 	TEST_ASSERT_EQUAL(mech.damaged_move_delay(), base_delay, "Full repair left the mech slowed")
 	TEST_ASSERT_EQUAL(mech.damaged_step_cost(), base_cost, "Full repair left an energy penalty")
 	TEST_ASSERT_EQUAL(weapon.get_equip_cooldown(), base_cooldown, "Full repair left a targeting penalty")
 	TEST_ASSERT_EQUAL(generator.get_integrity(), generator.max_integrity, "Full repair skipped equipment")
 	TEST_ASSERT(!generator.active, "Repair unexpectedly restarted the generator")
+
+/// Structural HP is the sum of real parts. Overkill cannot bypass a surviving part.
+/datum/unit_test/mecha_structural_health/Run()
+	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
+	mech.internal_damage_probability = 0
+	var/remaining = 0
+	for(var/zone in mech.part_integrity)
+		remaining += mech.part_integrity[zone]
+	TEST_ASSERT_EQUAL(remaining, mech.max_integrity, "Part capacities do not match Ripley's maximum HP")
+	for(var/zone in mech.part_integrity)
+		if(zone == BODY_ZONE_R_LEG)
+			continue
+		remaining -= mech.part_integrity[zone]
+		mech.try_damage_component(mech.max_integrity * 2, zone)
+		TEST_ASSERT(!QDELETED(mech), "A hit destroyed the mech with a working part")
+		TEST_ASSERT_EQUAL(mech.get_integrity(), remaining, "Overkill reduced another part's HP")
+	mech.take_damage(remaining - 1, BRUTE, 0, FALSE)
+	TEST_ASSERT_EQUAL(mech.get_integrity(), 1, "Last HP lost too soon")
+	mech.take_damage(1, BURN, 0, FALSE)
+	TEST_ASSERT(QDELETED(mech), "The last structural HP did not destroy the mech")
+
+	var/obj/vehicle/sealed/mecha/vim/mini = EASY_ALLOCATE()
+	TEST_ASSERT_EQUAL(length(mini.part_integrity), 5, "Vim has phantom arm mounts")
+	mini.try_damage_component(5, BODY_ZONE_CHEST)
+	TEST_ASSERT_EQUAL(mini.get_integrity(), mini.max_integrity - 5, "A chest hit did not reach an installed part")
+	mini.repair_damage(3)
+	TEST_ASSERT_EQUAL(mini.get_integrity(), mini.max_integrity - 2, "Welding did not restore the correct amount")
+	mini.full_repair()
+	TEST_ASSERT_EQUAL(mini.get_integrity(), mini.max_integrity, "Full repair did not restore the whole pool")
+
+/// Only later hits on the broken hull pass through until it is repaired.
+/datum/unit_test/mecha_exposed_pilot/Run()
+	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
+	var/mob/living/carbon/human/consistent/pilot = EASY_ALLOCATE()
+	var/mob/living/carbon/human/consistent/attacker = EASY_ALLOCATE()
+	mech.internal_damage_probability = 0
+	pilot.forceMove(mech)
+	mech.add_occupant(pilot, VEHICLE_CONTROL_DRIVE, TRUE)
+	attacker.zone_selected = BODY_ZONE_L_ARM
+	mech.attack_generic(attacker, mech.max_integrity, BRUTE, 0, FALSE)
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_L_ARM], 0, "Arm did not break")
+	mech.attack_generic(attacker, 8, BRUTE, 0, FALSE)
+	TEST_ASSERT_EQUAL(pilot.get_brute_loss(), 0, "A broken arm exposed the pilot")
+	attacker.zone_selected = BODY_ZONE_CHEST
+	mech.attack_generic(attacker, mech.max_integrity, BRUTE, 0, FALSE)
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_CHEST], 0, "Hull did not break")
+	TEST_ASSERT_EQUAL(pilot.get_brute_loss(), 0, "The breaking hit also damaged the pilot")
+	var/before = mech.get_integrity()
+	mech.attack_generic(attacker, 8, BRUTE, 0, FALSE)
+	TEST_ASSERT(pilot.get_brute_loss() > 0, "Exposed pilot was not hit")
+	TEST_ASSERT_EQUAL(mech.get_integrity(), before, "Pilot hit also damaged the mech")
+	mech.attack_generic(attacker, 8, BURN, 0, FALSE)
+	TEST_ASSERT(pilot.get_fire_loss() > 0, "Burn damage lost its type")
+	var/pilot_damage = pilot.get_brute_loss()
+	mech.repair_part(BODY_ZONE_CHEST)
+	mech.attack_generic(attacker, 2, BRUTE, 0, FALSE)
+	TEST_ASSERT_EQUAL(pilot.get_brute_loss(), pilot_damage, "A repaired hull did not protect the pilot")
+
+/// Even a penetrating projectile must first destroy the hull. The next shot only hits the driver.
+/datum/unit_test/mecha_hull_projectile/Run()
+	var/obj/vehicle/sealed/mecha/savannah_ivanov/mech = EASY_ALLOCATE()
+	var/mob/living/carbon/human/consistent/pilot = EASY_ALLOCATE()
+	var/mob/living/carbon/human/consistent/gunner = EASY_ALLOCATE()
+	mech.internal_damage_probability = 0
+	pilot.forceMove(mech)
+	mech.add_occupant(pilot, VEHICLE_CONTROL_DRIVE, TRUE)
+	gunner.forceMove(mech)
+	mech.add_occupant(gunner, VEHICLE_CONTROL_EQUIPMENT, TRUE)
+	var/obj/projectile/bullet/c357/breaker = EASY_ALLOCATE()
+	breaker.armour_penetration = 100
+	breaker.damage = mech.max_integrity
+	mech.projectile_hit(breaker, BODY_ZONE_CHEST)
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_CHEST], 0, "Bullet missed the hull")
+	TEST_ASSERT_EQUAL(pilot.get_brute_loss(), 0, "First shot penetrated an intact hull")
+	var/obj/projectile/bullet/c357/followup = EASY_ALLOCATE()
+	followup.damage = 15
+	mech.projectile_hit(followup, BODY_ZONE_CHEST)
+	TEST_ASSERT(pilot.get_brute_loss() > 0, "Follow-up shot missed the exposed driver")
+	TEST_ASSERT_EQUAL(gunner.get_brute_loss(), 0, "The gunner took the driver's hit")
+	TEST_ASSERT_EQUAL(mech.get_integrity(), mech.max_integrity - mech.part_capacity[BODY_ZONE_CHEST], "Hull overkill damaged other parts")
+
+/// A pilot in Golden gets an ejection countdown only when all structural HP has gone.
+/datum/unit_test/mecha_last_part_ejection/Run()
+	var/obj/vehicle/sealed/mecha/golden/mech = EASY_ALLOCATE()
+	var/mob/living/carbon/human/consistent/pilot = EASY_ALLOCATE()
+	pilot.forceMove(mech)
+	mech.add_occupant(pilot, VEHICLE_CONTROL_DRIVE, TRUE)
+	var/datum/component/golden_gardren_ejection/ejection = mech.GetComponent(/datum/component/golden_gardren_ejection)
+	mech.take_damage(mech.max_integrity * 2, BRUTE, 0, FALSE)
+	TEST_ASSERT(!ejection.dying, "Emergency ejection started with intact parts")
+	for(var/zone in mech.part_integrity)
+		mech.try_damage_component(mech.max_integrity, zone)
+	TEST_ASSERT(ejection.dying, "Last part did not trigger emergency ejection")
+	TEST_ASSERT_EQUAL(mech.get_integrity(), 0, "Ejection countdown added fictitious HP")
+	TEST_ASSERT(!mech.repair_part(BODY_ZONE_CHEST), "Repair revived a destroyed mech")
+
+/// A pilot may fix a single real internal fault, but cannot use external tools from the cabin.
+/datum/unit_test/mecha_repair_access/Run()
+	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
+	var/mob/living/carbon/human/consistent/pilot = EASY_ALLOCATE()
+	var/mob/living/carbon/human/consistent/mechanic = EASY_ALLOCATE()
+	mech.set_internal_damage(MECHA_INT_SHORT_CIRCUIT)
+	mech.set_internal_damage(MECHA_INT_FIRE)
+	pilot.forceMove(mech)
+	mech.add_occupant(pilot, VEHICLE_CONTROL_DRIVE, TRUE)
+	mech.mecha_flags |= PANEL_OPEN
+	TEST_ASSERT(mech.can_repair_internal(pilot, MECHA_INT_SHORT_CIRCUIT, FALSE), "Pilot cannot fix a short circuit")
+	TEST_ASSERT(!mech.can_repair_internal(pilot, MECHA_INT_SHORT_CIRCUIT | MECHA_INT_FIRE, FALSE), "A forged multi-fault request was allowed")
+	TEST_ASSERT(!mech.can_repair_internal(pilot, MECHA_INT_CONTROL_LOST, FALSE), "A nonexistent fault was accepted")
+	TEST_ASSERT(!mech.can_service_panel(pilot), "Pilot could work through the panel from inside")
+	TEST_ASSERT(!mech.can_repair_internal(mechanic, MECHA_INT_FIRE, FALSE), "An outsider got cabin access")
+	TEST_ASSERT(mech.can_service_panel(mechanic), "An adjacent mechanic could not access an open panel")
+	mech.damage_part(BODY_ZONE_CHEST, 10)
+	var/before = mech.get_integrity()
+	mech.welder_act(pilot, null)
+	TEST_ASSERT_EQUAL(mech.get_integrity(), before, "Pilot welded from the cabin")
+	mech.remove_occupant(pilot)
+	TEST_ASSERT(!mech.can_repair_internal(pilot, MECHA_INT_FIRE, FALSE), "An ejected pilot retained cabin access")
+
+/// Re-evaluate priority at every tick and reserve energy before restoring structural HP.
+/datum/unit_test/mecha_repair_priority/Run()
+	var/obj/vehicle/sealed/mecha/ripley/mech = EASY_ALLOCATE()
+	var/obj/item/mecha_parts/mecha_equipment/repair_droid/droid = EASY_ALLOCATE()
+	droid.attach(mech)
+	droid.set_active(TRUE)
+	droid.handle_ui_act("toggle")
+	mech.damage_part(BODY_ZONE_CHEST, 5)
+	mech.damage_part(BODY_ZONE_R_ARM, mech.max_integrity)
+	var/chest_before = mech.part_integrity[BODY_ZONE_CHEST]
+	var/total_before = mech.get_integrity()
+	droid.process(2)
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_R_ARM], 1, "Droid skipped a failed arm")
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_CHEST], chest_before, "Droid used list order")
+	TEST_ASSERT_EQUAL(mech.get_integrity(), total_before + 1, "Droid changed its repair budget")
+	mech.damage_part(BODY_ZONE_L_LEG, mech.max_integrity)
+	droid.process(2)
+	TEST_ASSERT_EQUAL(mech.part_integrity[BODY_ZONE_L_LEG], 1, "Droid failed to switch to newly destroyed leg")
+	mech.full_repair()
+	mech.damage_part(BODY_ZONE_CHEST, mech.part_capacity[BODY_ZONE_CHEST] - 10)
+	mech.damage_part(BODY_ZONE_R_ARM, mech.part_capacity[BODY_ZONE_R_ARM] - 10)
+	TEST_ASSERT_EQUAL(mech.most_damaged_part(), BODY_ZONE_R_ARM, "Equal remaining HP should favour the lower percentage")
+	mech.cell.charge = 0
+	total_before = mech.get_integrity()
+	droid.process(2)
+	TEST_ASSERT_EQUAL(mech.get_integrity(), total_before, "Droid repaired for free")
+	TEST_ASSERT(!droid.active, "Droid stayed active on an empty cell")

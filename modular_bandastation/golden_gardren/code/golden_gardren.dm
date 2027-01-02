@@ -153,7 +153,10 @@
 		golden_gardren_transfer_ammo(gardren.get_machine_gun(), gun)
 
 	max_integrity = golden.max_integrity + gardren.max_integrity
-	update_integrity(golden.get_integrity() + gardren.get_integrity())
+	for(var/zone in part_integrity)
+		part_capacity[zone] = golden.part_capacity[zone] + gardren.part_capacity[zone]
+		part_integrity[zone] = golden.part_integrity[zone] + gardren.part_integrity[zone]
+	sync_part_integrity()
 
 	dock_component(golden)
 	dock_component(gardren)

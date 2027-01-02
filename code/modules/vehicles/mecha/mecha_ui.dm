@@ -93,7 +93,7 @@
 		parts += list(list(
 			"zone" = zone,
 			"name" = part_name(zone),
-			"integrity" = part_integrity[zone],
+			"integrity" = part_percent(zone),
 			"severity" = part_severity(zone),
 		))
 	data["parts"] = parts
@@ -234,11 +234,8 @@
 			toggle_overclock()
 		if("toggle_overclock_safety")
 			overclock_safety = !overclock_safety
-		if("repair_part")
-			return repair_part_from_cabin(usr, params["zone"])
 		if("repair_int_damage")
-			try_repair_int_damage(usr, params["flag"])
-			return FALSE
+			return try_repair_int_damage(usr, params["flag"])
 		if("equip_act")
 			var/obj/item/mecha_parts/mecha_equipment/gear = locate(params["ref"]) in flat_equipment
 			return gear?.ui_act(params["gear_action"], params, ui, state)

@@ -14,11 +14,22 @@
  */
 
 /obj/vehicle/sealed/mecha/take_damage(damage_amount, damage_type = BRUTE, damage_flag = "", sound_effect = TRUE, attack_dir, armour_penetration = 0)
-	var/damage_taken = ..()
+	var/zone = incoming_damage_zone
+	incoming_damage_zone = null
+	if(!get_integrity()) // Emergency ejection may still be counting down.
+		return 0
+	var/damage_taken = resolve_incoming_damage(damage_amount, damage_type, damage_flag, sound_effect, attack_dir, armour_penetration)
 	if(damage_taken <= 0 || QDELETED(src))
 		return damage_taken
 
-	diag_hud_set_mechhealth()
+	if(zone && part_severity(part_zone(zone)) == 2)
+		if(part_zone(zone) == BODY_ZONE_CHEST)
+			return damage_exposed_pilot(damage_taken, damage_type, damage_flag, armour_penetration)
+		return 0
+	try_damage_component(damage_taken, zone, damage_flag)
+	if(QDELETED(src) || !get_integrity())
+		return damage_taken
+
 	spark_system?.start()
 	try_deal_internal_damage(damage_taken)
 	if(damage_taken >= 5 || prob(33))
@@ -90,30 +101,15 @@
 	log_message("Hit by [AM].", LOG_MECHA, color="red")
 	return ..()
 
-/obj/vehicle/sealed/mecha/projectile_hit(obj/projectile/hitting_projectile, def_zone, piercing_hit, blocked)
-	// Determine our potential to shoot through the mech and into the cockpit, hitting the pilot
-	var/kill_the_meat = hitting_projectile.armour_penetration
-	if(hitting_projectile.armor_flag)
-		kill_the_meat -= get_armor_rating(hitting_projectile.armor_flag)
-	kill_the_meat = clamp(kill_the_meat, 0, 100)
-	// Allows bullets to hit the pilot of open-canopy mechs, or if the bullet penetrates to the pilot, or the bullet can pass through structures
-	if (!LAZYLEN(occupants) || (mecha_flags & SILICON_PILOT))
-		return ..()
-	if (def_zone != BODY_ZONE_HEAD && def_zone != BODY_ZONE_CHEST)
-		return ..()
-	if ((mecha_flags & IS_ENCLOSED) && !(kill_the_meat && prob(kill_the_meat) && !(mecha_flags & CANNOT_OVERPENETRATE)) && !(hitting_projectile.pass_flags & (PASSSTRUCTURE|PASSVEHICLE)))
-		return ..()
-	var/mob/living/hitmob = pick(occupants)
-	return hitmob.projectile_hit(hitting_projectile, def_zone, piercing_hit) //If we've passed any of the above conditions, the pilot can be hit
-
+/// Resolve the projectile against the chassis first, even for an open cockpit.
 /obj/vehicle/sealed/mecha/bullet_act(obj/projectile/hitting_projectile, def_zone, piercing_hit, blocked = null)
-	var/previous_integrity = get_integrity()
+	var/previous_zone = incoming_damage_zone
+	incoming_damage_zone = def_zone
 	. = ..()
+	incoming_damage_zone = previous_zone
 	if(QDELETED(src))
-		return
+		return .
 	log_message("Hit by projectile. Type: [hitting_projectile]([hitting_projectile.damage_type]).", LOG_MECHA, color="red")
-	if(. == BULLET_ACT_HIT)
-		try_damage_component(previous_integrity - get_integrity(), def_zone)
 
 /obj/vehicle/sealed/mecha/ex_act(severity, target)
 	log_message("Affected by explosion of severity: [severity].", LOG_MECHA, color="red")
@@ -328,8 +324,10 @@
 	if(!final_force)
 		return 0
 
+	var/previous_zone = incoming_damage_zone
+	incoming_damage_zone = user.zone_selected
 	var/damage_taken = take_damage(final_force, attacking_item.damtype, MELEE, 1, get_dir(src, user))
-	try_damage_component(damage_taken, user.zone_selected)
+	incoming_damage_zone = previous_zone
 
 	var/hit_verb = length(attacking_item.attack_verb_simple) ? "[pick(attacking_item.attack_verb_simple)]" : "hit"
 	user.visible_message(
@@ -344,15 +342,16 @@
 	return damage_taken
 
 /obj/vehicle/sealed/mecha/attack_generic(mob/user, damage_amount, damage_type, damage_flag, effects, armor_penetration)
+	var/previous_zone = incoming_damage_zone
+	incoming_damage_zone = user.zone_selected
 	. = ..()
-	if(.)
-		try_damage_component(., user.zone_selected)
-		diag_hud_set_mechhealth()
+	incoming_damage_zone = previous_zone
 
 /obj/vehicle/sealed/mecha/examine(mob/user)
 	. = ..()
 	if(mecha_flags & PANEL_OPEN)
 		. += span_notice("The panel is open. You could use a <b>crowbar</b> to eject parts or lock the panel back with a <b>screwdriver</b>.")
+		. += span_notice("Используйте <b>сварку</b> для ремонта выбранного узла или <b>мультитул</b> для ремонта модулей и внутренних систем.")
 	else
 		. += span_notice("You could unlock the maintenance cover with a <b>screwdriver</b>.")
 
@@ -410,24 +409,55 @@
 	diag_hud_set_mechcell()
 	tool.play_tool_sound(src)
 
+/obj/vehicle/sealed/mecha/multitool_act(mob/living/user, obj/item/tool)
+	if(!can_service_panel(user))
+		return ..()
+	. = TRUE
+	if(DOING_INTERACTION(user, src))
+		return
+	var/list/options = list()
+	for(var/flag in bitfield_to_list(internal_damage))
+		options[get_int_repair_fluff_start(flag)] = flag
+	for(var/obj/item/mecha_parts/mecha_equipment/module as anything in flat_equipment)
+		if(module.takes_module_damage && module.get_integrity() < module.max_integrity)
+			options["[length(options) + 1]. [module.name] ([round(module.get_integrity_percentage() * 100)]%)"] = module
+	if(!length(options))
+		balloon_alert(user, "неисправностей нет")
+		return
+	var/selected = tgui_input_list(user, "Выберите систему или модуль", "Внешний ремонт", options)
+	if(!selected || !can_service_panel(user) || QDELETED(tool) || user.get_active_held_item() != tool || DOING_INTERACTION(user, src))
+		return
+	var/target = options[selected]
+	if(isnum(target))
+		try_repair_int_damage(user, target, tool)
+		return
+	var/obj/item/mecha_parts/mecha_equipment/equipment = target
+	while(!QDELETED(equipment) && equipment.chassis == src && equipment.get_integrity() < equipment.max_integrity)
+		if(!tool.use_tool(src, user, 1 SECONDS) || !can_service_panel(user))
+			return
+		if(QDELETED(equipment) || equipment.chassis != src || !(equipment in flat_equipment))
+			return
+		equipment.repair_damage(30)
+
 /obj/vehicle/sealed/mecha/welder_act(mob/living/user, obj/item/W)
-	if(user.combat_mode)
+	if(user.combat_mode || (user in occupants) || contains(user))
 		return
 	. = TRUE
 	if(DOING_INTERACTION(user, src))
 		balloon_alert(user, "you're already repairing this!")
 		return
 	var/zone = part_zone(user.zone_selected)
-	if((mecha_flags & PANEL_OPEN) && (zone in part_integrity) && part_integrity[zone] < 100)
+	if((mecha_flags & PANEL_OPEN) && (zone in part_integrity) && part_integrity[zone] < part_capacity[zone])
 		if(!W.tool_start_check(user, amount = 1, heat_required = HIGH_TEMPERATURE_REQUIRED))
 			return
 		balloon_alert(user, "ремонт узла...")
-		while(part_integrity[zone] < 100)
+		while(part_integrity[zone] < part_capacity[zone])
 			if(!W.use_tool(src, user, 1 SECONDS, amount = 1, volume = 50))
 				return
-			if(QDELETED(src) || !(mecha_flags & PANEL_OPEN) || user.combat_mode || part_zone(user.zone_selected) != zone)
+			if(!can_service_panel(user) || part_zone(user.zone_selected) != zone)
 				return
-			repair_part(zone)
+			if(!repair_part(zone))
+				return
 		balloon_alert(user, "узел восстановлен")
 		return
 	if(atom_integrity >= max_integrity)
@@ -440,8 +470,9 @@
 	var/did_the_thing = FALSE
 	while(atom_integrity < max_integrity)
 		if(W.use_tool(src, user, 2.5 SECONDS, volume=50))
+			if(QDELETED(src) || (user in occupants) || contains(user) || user.combat_mode || !repair_damage(10))
+				break
 			did_the_thing = TRUE
-			repair_damage(10)
 			audible_message(span_hear("You hear welding."))
 		else
 			break
@@ -452,9 +483,9 @@
 		user.balloon_alert_to_viewers("stopped welding [src]", "interrupted the repair!")
 
 /obj/vehicle/sealed/mecha/proc/full_repair(charge_cell)
+	if(!get_integrity())
+		return
 	repair_damage(max_integrity)
-	for(var/zone in part_integrity)
-		part_integrity[zone] = 100
 	for(var/obj/item/mecha_parts/mecha_equipment/module in flat_equipment)
 		if(module.takes_module_damage)
 			module.repair_damage(module.max_integrity)
@@ -473,8 +504,17 @@
 		clear_internal_damage(MECHA_INT_CONTROL_LOST)
 
 /obj/vehicle/sealed/mecha/repair_damage(amount)
-	. = ..()
-	diag_hud_set_mechhealth()
+	if(amount <= 0 || !get_integrity())
+		return 0
+	var/before = get_integrity()
+	for(var/zone in part_integrity)
+		var/restored = min(amount, part_capacity[zone] - part_integrity[zone])
+		part_integrity[zone] += restored
+		amount -= restored
+		if(amount <= 0)
+			break
+	sync_part_integrity()
+	return get_integrity() - before
 
 /obj/vehicle/sealed/mecha/narsie_act()
 	emp_act(EMP_HEAVY)

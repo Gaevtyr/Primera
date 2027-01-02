@@ -391,11 +391,7 @@
 	newmech.mecha_flags |= markone.mecha_flags & ~initial(markone.mecha_flags) // transfer any non-inherent flags like PANEL_OPEN and LIGHTS_ON
 	newmech.set_light_on(newmech.mecha_flags & LIGHTS_ON) // in case the lights were on
 	newmech.strafe = markone.strafe
-	//Integ set to the same percentage integ as the old mecha, rounded to be whole number
-	newmech.update_integrity(round((markone.get_integrity() / markone.max_integrity) * newmech.get_integrity()))
-	for(var/zone in newmech.part_integrity)
-		if(zone in markone.part_integrity)
-			newmech.part_integrity[zone] = markone.part_integrity[zone]
+	newmech.copy_part_condition(markone)
 	if(markone.name != initial(markone.name))
 		newmech.name = markone.name
 	markone.wreckage = FALSE

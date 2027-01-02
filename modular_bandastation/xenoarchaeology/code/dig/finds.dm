@@ -92,7 +92,9 @@ GLOBAL_LIST_INIT(xenoarch_exosuit_wrecks, list(
  */
 /proc/xenoarch_wreck_exosuit(mech_type, turf/spot, damaged = FALSE)
 	var/obj/vehicle/sealed/mecha/mech = new mech_type(spot)
-	mech.update_integrity(round(mech.max_integrity * (damaged ? 0.2 : 0.35)))
+	for(var/zone in mech.part_integrity)
+		mech.part_integrity[zone] = round(mech.part_capacity[zone] * (damaged ? 0.2 : 0.35), DAMAGE_PRECISION)
+	mech.sync_part_integrity()
 	if(mech.cell)
 		mech.cell.charge = round(mech.cell.maxcharge * 0.15)
 	mech.add_atom_colour("#b8a88e", WASHABLE_COLOUR_PRIORITY)

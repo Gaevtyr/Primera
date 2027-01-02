@@ -68,7 +68,7 @@
 	. = ..()
 	if(.)
 		return
-	if(is_inoperable() && action != "detach" && action != "repair" && action != "eject")
+	if(is_inoperable() && action != "detach" && action != "eject")
 		balloon_alert(usr, "оборудование неисправно!")
 		return TRUE
 	switch(action)
@@ -81,11 +81,6 @@
 			if(can_be_toggled)
 				set_active(!active)
 			. = TRUE
-		if("repair")
-			if(!takes_module_damage || !chassis || !(usr in chassis.occupants) || get_integrity() >= max_integrity)
-				return FALSE
-			ui.close()
-			return repair_from_cabin(usr)
 	var/result = handle_ui_act(action,params,ui,state)
 	if(result) //if handle_ui_act returned anything at all lets just return that instead
 		. = result
@@ -128,20 +123,6 @@
 	to_chat(chassis.occupants, span_danger("Отказ модуля: [src]."))
 	playsound(chassis, destroy_sound, 50)
 	log_message("Module offline.", LOG_MECHA, color = "red")
-
-/// Do not carry an interrupted repair over to a different chassis or operator.
-/obj/item/mecha_parts/mecha_equipment/proc/repair_from_cabin(mob/user)
-	var/obj/vehicle/sealed/mecha/original_chassis = chassis
-	if(!chassis || !(user in chassis.occupants) || DOING_INTERACTION(user, chassis))
-		return FALSE
-	while(get_integrity() < max_integrity)
-		if(!do_after(user, 1 SECONDS, original_chassis))
-			return FALSE
-		if(QDELETED(src) || QDELETED(original_chassis) || chassis != original_chassis || !(user in chassis.occupants) || !(src in chassis.flat_equipment))
-			return FALSE
-		repair_damage(30)
-	balloon_alert(user, "модуль восстановлен")
-	return TRUE
 
 /obj/item/mecha_parts/mecha_equipment/proc/get_equip_cooldown(atom/target)
 	var/multiplier = 1

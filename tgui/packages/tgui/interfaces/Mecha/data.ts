@@ -18,7 +18,7 @@ export type MainData = {
   mecha_flags: number;
   internal_damage: number;
   parts: {
-    zone: 'head' | 'groin' | 'l_arm' | 'r_arm' | 'l_leg' | 'r_leg';
+    zone: 'chest' | 'head' | 'groin' | 'l_arm' | 'r_arm' | 'l_leg' | 'r_leg';
     name: string;
     integrity: number;
     severity: 0 | 1 | 2;

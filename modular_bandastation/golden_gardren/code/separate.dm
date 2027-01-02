@@ -87,15 +87,14 @@
 		if(flags)
 			pai_destination = flags & VEHICLE_CONTROL_DRIVE ? gardren : golden
 		link.transferring = TRUE
-	var/integrity_share = get_integrity() / max_integrity
 
 	undock_component(gardren, frame_turf)
 	undock_component(golden, golden_turf)
 	transfer_support_parts(gardren)
 	return_machine_gun_ammo(golden, gardren, frame_turf)
 	store_frame_state(golden)
-	gardren.update_integrity(max(1, round(gardren.max_integrity * integrity_share)))
-	golden.update_integrity(max(1, round(golden.max_integrity * integrity_share)))
+	gardren.copy_part_condition(src)
+	golden.copy_part_condition(src)
 
 	if(main_pilot)
 		transfer_pilot(gardren, main_pilot)

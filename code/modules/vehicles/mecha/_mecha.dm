@@ -94,7 +94,7 @@
 	var/internal_damage_probability = 20
 	/// List of possibly dealt internal damage for this mech type
 	var/possible_int_damage = MECHA_INT_FIRE|MECHA_INT_TEMP_CONTROL|MECHA_CABIN_AIR_BREACH|MECHA_INT_CONTROL_LOST|MECHA_INT_SHORT_CIRCUIT
-	/// Damage threshold above which we take component damage
+	/// Minimum hit to damage attached equipment. Structural HP always absorbs the hit.
 	var/component_damage_threshold = 10
 
 	/// Stores the DNA enzymes of a carbon so tht only they can access the mech
@@ -210,10 +210,7 @@
 
 /obj/vehicle/sealed/mecha/Initialize(mapload, built_manually)
 	. = ..()
-	if(!max_equip_by_category[MECHA_L_ARM])
-		part_integrity -= BODY_ZONE_L_ARM
-	if(!max_equip_by_category[MECHA_R_ARM])
-		part_integrity -= BODY_ZONE_R_ARM
+	initialize_parts()
 	ui_view = new()
 	ui_view.generate_view("mech_view_[REF(src)]")
 	RegisterSignal(src, COMSIG_MOVABLE_MOVED, PROC_REF(on_move))
@@ -479,8 +476,8 @@
 	if(mecha_flags & PANEL_OPEN)
 		. += span_notice("Выберите повреждённую часть и примените сварочный аппарат для ремонта узла.")
 		for(var/zone in part_integrity)
-			if(part_integrity[zone] < 100)
-				. += span_warning("[part_name(zone)]: [part_integrity[zone]]%.")
+			if(part_integrity[zone] < part_capacity[zone])
+				. += span_warning("[part_name(zone)]: [part_percent(zone)]%.")
 		if(servo)
 			. += span_notice("Servo reduces movement power usage by [100 - round(100 / servo.rating)]%")
 		else

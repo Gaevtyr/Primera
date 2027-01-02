@@ -243,7 +243,7 @@
 
 /obj/item/mecha_parts/mecha_equipment/repair_droid
 	name = "exosuit repair droid"
-	desc = "An automated repair droid for exosuits. Scans for damage and repairs it. Can fix almost all types of external or internal damage."
+	desc = "Ремонтирует узел с наименьшим процентом прочности. Может устранить разгерметизацию кабины и неисправность терморегулятора."
 	icon_state = "repair_droid"
 	energy_drain = 50
 	range = 0
@@ -288,32 +288,39 @@
 
 
 /obj/item/mecha_parts/mecha_equipment/repair_droid/process(seconds_per_tick)
-	if(!chassis || is_broken())
+	if(!chassis || !active || is_broken())
 		return PROCESS_KILL
-	var/h_boost = health_boost * seconds_per_tick
-	var/repaired = FALSE
-	if(chassis.internal_damage & MECHA_INT_SHORT_CIRCUIT)
-		h_boost *= -2
-	else if(chassis.internal_damage && SPT_PROB(8, seconds_per_tick))
-		for(var/int_dam_flag in repairable_damage)
-			if(!(chassis.internal_damage & int_dam_flag))
-				continue
-			chassis.clear_internal_damage(int_dam_flag)
-			repaired = TRUE
+	if(!chassis.get_integrity() || (chassis.internal_damage & MECHA_INT_SHORT_CIRCUIT) || !chassis.has_charge(energy_drain))
+		return stop_repairing()
+	var/zone = chassis.most_damaged_part()
+	var/fault
+	for(var/flag in repairable_damage)
+		if(chassis.internal_damage & flag)
+			fault = flag
 			break
-	if(h_boost<0 || chassis.get_integrity() < chassis.max_integrity)
-		chassis.repair_damage(h_boost)
-		repaired = TRUE
-	if(repaired)
-		if(!chassis.use_energy(energy_drain))
-			active = FALSE
-			return PROCESS_KILL
-	else //no repair needed, we turn off
-		chassis.cut_overlay(droid_overlay)
-		droid_overlay = new(src.icon, icon_state = "repair_droid")
-		chassis.add_overlay(droid_overlay)
-		active = FALSE
-		return PROCESS_KILL
+	if(!zone && !fault)
+		return stop_repairing()
+	var/fix_fault = fault && SPT_PROB(8, seconds_per_tick)
+	if(!zone && !fix_fault)
+		return
+	if(!chassis.use_energy(energy_drain))
+		return stop_repairing()
+	if(fix_fault)
+		chassis.clear_internal_damage(fault)
+	if(zone)
+		var/budget = health_boost * seconds_per_tick
+		while(zone && budget > 0)
+			var/restored = min(budget, chassis.part_capacity[zone] - chassis.part_integrity[zone])
+			chassis.part_integrity[zone] += restored
+			budget -= restored
+			if(budget > 0)
+				zone = chassis.most_damaged_part()
+		chassis.sync_part_integrity()
+
+/obj/item/mecha_parts/mecha_equipment/repair_droid/proc/stop_repairing()
+	set_active(FALSE)
+	handle_ui_act("toggle")
+	return PROCESS_KILL
 
 
 /////////////////////////////////////////// GENERATOR /////////////////////////////////////////////

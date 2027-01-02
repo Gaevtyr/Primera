@@ -7,6 +7,7 @@ import type { MainData } from './data';
 const framePrefix = 'data:image/png;base64,';
 
 const effects: Record<string, [string, string]> = {
+  chest: ['Корпус повреждён', 'Попадания в корпус ранят пилота'],
   head: ['Цикл модулей +25%', 'Цикл модулей +50%'],
   groin: ['Расход на шаг +50%', 'Расход на шаг +100%'],
   arm: ['Задержка +50%', 'Рука отключена'],
@@ -62,26 +63,15 @@ export function DamageMap() {
   const readouts: Readout[] = data.parts.map(
     ({ zone, name, integrity, severity }) => {
       const effect = effects[zone.replace(/^[lr]_/, '')]?.[severity - 1];
-      const repairable = !!data.isoperator && integrity < 100;
       return {
         zone,
         name,
         health: integrity,
         detail: effect || 'Штатный режим',
         failed: severity === 2,
-        action: repairable ? () => act('repair_part', { zone }) : undefined,
       };
     },
   );
-
-  const hullKnown = data.scanmod_rating && data.integrity_max > 0;
-  readouts.push({
-    zone: 'chest',
-    name: 'Корпус',
-    health: hullKnown ? (100 * data.integrity) / data.integrity_max : null,
-    detail: hullKnown ? 'Ремонт сваркой снаружи' : 'Нет сканера',
-    failed: !!hullKnown && data.integrity <= 0,
-  });
 
   // The rack shows the weakest installed module. Empty slots and weapons have no integrity value.
   let weakest = -1;
@@ -175,7 +165,6 @@ export function DamageMap() {
           const [y, side] = labels[zone];
           const value = percentText(health);
           const label = failed ? 'Отказ' : value;
-          const command = zone === 'modules' ? 'Открыть' : 'Ремонт';
           return (
             <button
               type="button"
@@ -186,7 +175,7 @@ export function DamageMap() {
                 top: `${(100 * y) / 212}%`,
                 color: integrityColor(health),
               }}
-              aria-label={`${name}, ${value}${failed ? ', отказ' : ''}${action ? `, ${command}` : ''}`}
+              aria-label={`${name}, ${value}${failed ? ', отказ' : ''}${action ? ', Открыть' : ''}`}
               aria-disabled={!action}
               data-lit={highlight === zone}
               onClick={action}
@@ -198,9 +187,7 @@ export function DamageMap() {
               <span>{name}</span>
               <strong>
                 {label}
-                {action && (
-                  <Icon name={zone === 'modules' ? 'arrow-right' : 'wrench'} />
-                )}
+                {action && <Icon name="arrow-right" />}
               </strong>
             </button>
           );

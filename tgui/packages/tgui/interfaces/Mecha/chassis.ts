@@ -1,6 +1,6 @@
 import type { MainData } from './data';
 
-export type Zone = MainData['parts'][number]['zone'] | 'chest' | 'modules';
+export type Zone = MainData['parts'][number]['zone'] | 'modules';
 
 // Label row and side, in viewBox units. A SOUTH frame faces the viewer.
 export const labels: Record<Zone, [y: number, side: number]> = {

@@ -66,7 +66,7 @@ export const Content = (props) => {
               buttons={
                 <>
                   <Button
-                    icon={showParts ? 'eye' : 'wrench'}
+                    icon={showParts ? 'eye' : 'heart-pulse'}
                     color={
                       hasFailure
                         ? 'bad'
@@ -75,9 +75,7 @@ export const Content = (props) => {
                           : undefined
                     }
                     tooltip={
-                      showParts
-                        ? 'Вид экзокостюма'
-                        : 'Диагностика и ремонт узлов'
+                      showParts ? 'Вид экзокостюма' : 'Диагностика узлов'
                     }
                     onClick={() => setShowParts(!showParts)}
                   >
@@ -227,7 +225,7 @@ const IntegrityBar = (props) => {
   const { act, data } = useBackend<MainData>();
   const { integrity, integrity_max, scanmod_rating } = data;
   return (
-    <LabeledList.Item label="Integrity">
+    <LabeledList.Item label="Прочность">
       <ProgressBar
         value={scanmod_rating ? integrity / integrity_max : 0}
         color={integrityColor(
@@ -239,7 +237,7 @@ const IntegrityBar = (props) => {
           textShadow: '1px 1px 0 black',
         }}
       >
-        {!scanmod_rating ? 'Unknown' : `${integrity} of ${integrity_max}`}
+        {!scanmod_rating ? 'Нет данных' : `${integrity} / ${integrity_max}`}
       </ProgressBar>
     </LabeledList.Item>
   );

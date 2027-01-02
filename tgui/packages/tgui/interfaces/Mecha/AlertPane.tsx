@@ -58,8 +58,8 @@ export const AlertPane = (props) => {
                     : 'good')
               }
             >
-              {overclock_mode ? "Overclocking " : "Overclock "}
-              ({Math.round(Math.max(overclock_temp_percentage * 100, 0))}%)
+              {overclock_mode ? 'Overclocking ' : 'Overclock '}(
+              {Math.round(Math.max(overclock_temp_percentage * 100, 0))}%)
             </Button>
             {!!overclock_safety_available && (
               <Button
@@ -111,21 +111,23 @@ export const AlertPane = (props) => {
                       : InternalDamageToNormalDesc[t]}
                   </Box>
                 </Stack.Item>
-                {!!(internal_damage & internal_damage_keys[t]) && (
-                  <Stack.Item>
-                    <Button
-                      my="-4px"
-                      onClick={() =>
-                        act('repair_int_damage', {
-                          flag: internal_damage_keys[t],
-                        })
-                      }
-                      color={'red'}
-                    >
-                      Repair
-                    </Button>
-                  </Stack.Item>
-                )}
+                {!!data.isoperator &&
+                  !!(internal_damage & internal_damage_keys[t]) && (
+                    <Stack.Item>
+                      <Button
+                        my="-4px"
+                        icon="wrench"
+                        color="red"
+                        onClick={() =>
+                          act('repair_int_damage', {
+                            flag: internal_damage_keys[t],
+                          })
+                        }
+                      >
+                        Ремонт
+                      </Button>
+                    </Stack.Item>
+                  )}
               </Stack>
             </Stack.Item>
           ))
